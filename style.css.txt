@@ -1,0 +1,327 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.barra-superior {
+  background: #0f172a;
+  color: #ffffff;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.titulo-app h1 {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.titulo-app span {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+.controles-sesion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.controles-sesion input,
+.controles-sesion select {
+  padding: 0.4rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 0.85rem;
+}
+
+.badge-polya {
+  background: #0284c7;
+  color: #ffffff;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.espacio-trabajo {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 1rem;
+  padding: 1rem;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Panel Tablero */
+.panel-tablero {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-y: auto;
+}
+
+.caja-enunciado {
+  background: #eff6ff;
+  border-left: 4px solid #2563eb;
+  padding: 0.75rem;
+  border-radius: 6px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.herramientas-lapiz {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.etiqueta-herramienta {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.btn-color {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.btn-color.activo {
+  border-color: #0f172a;
+  transform: scale(1.15);
+}
+
+.btn-secundario {
+  background: #e2e8f0;
+  border: none;
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.btn-secundario:hover {
+  background: #cbd5e1;
+}
+
+.estado-dibujo {
+  font-size: 0.78rem;
+  color: #16a34a;
+  font-weight: 600;
+}
+
+.contenedor-lienzo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5 / 3;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+  touch-action: none; /* Evita que la pantalla haga scroll al dibujar con el dedo */
+}
+
+#tablero-profesor,
+#capa-dibujo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#capa-dibujo {
+  cursor: crosshair;
+}
+
+.pizarra-ecuaciones {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.75rem;
+  flex: 1;
+}
+
+.pizarra-ecuaciones h3 {
+  font-size: 0.85rem;
+  color: #475569;
+  margin-bottom: 0.5rem;
+}
+
+.pizarra-ecuaciones ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pizarra-ecuaciones li {
+  background: #ffffff;
+  padding: 0.45rem 0.7rem;
+  border-radius: 6px;
+  border-left: 3px solid #16a34a;
+  font-size: 0.92rem;
+}
+
+.pizarra-ecuaciones li.paso-vacio {
+  border-left-color: #94a3b8;
+  color: #64748b;
+  font-style: italic;
+}
+
+/* Panel Chat */
+.panel-chat {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.historial-chat {
+  flex: 1;
+  padding: 1rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.mensaje {
+  max-width: 85%;
+  padding: 0.7rem 0.95rem;
+  border-radius: 12px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.mensaje.tutor {
+  background: #f1f5f9;
+  color: #0f172a;
+  align-self: flex-start;
+  border-bottom-left-radius: 2px;
+}
+
+.mensaje.estudiante {
+  background: #2563eb;
+  color: #ffffff;
+  align-self: flex-end;
+  border-bottom-right-radius: 2px;
+}
+
+.mensaje img {
+  max-width: 100%;
+  border-radius: 8px;
+  margin-top: 0.5rem;
+  display: block;
+}
+
+.preview-adjunto {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.9rem;
+  background: #fef3c7;
+  border-top: 1px solid #fde68a;
+  font-size: 0.82rem;
+}
+
+.preview-adjunto img {
+  height: 42px;
+  border-radius: 4px;
+}
+
+.preview-adjunto button {
+  margin-left: auto;
+  background: none;
+  border: none;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.barra-entrada {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.btn-icono {
+  background: #e2e8f0;
+  border: none;
+  border-radius: 8px;
+  width: 42px;
+  height: 42px;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+.barra-entrada textarea {
+  flex: 1;
+  resize: none;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.btn-enviar {
+  background: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0 1rem;
+  height: 42px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-enviar:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+.oculto {
+  display: none !important;
+}
+
+@media (max-width: 850px) {
+  body {
+    height: auto;
+  }
+  .espacio-trabajo {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .historial-chat {
+    min-height: 320px;
+  }
+}

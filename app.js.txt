@@ -1,0 +1,401 @@
+const EJERCICIOS = [
+  {
+    titulo: "Rampa de acceso (Trigonometría)",
+    enunciado: "Para construir una rampa de acceso en la institución, se instala una tabla de $4\\text{ m}$ de longitud formando un ángulo de $25^\\circ$ con el suelo horizontal. ¿Qué altura alcanza el extremo superior de la rampa?",
+    saludo: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los $4\\text{ m}$ y el ángulo de $25^\\circ$. Para empezar (Fase 1), ¿qué lado del triángulo representa la altura $h$ que buscamos y qué datos tenemos?",
+    tableroInicial: {
+      tipo_figura: "triangulo_rectangulo",
+      angulo: 25,
+      etiqueta_hipotenusa_o_magnitud: "4 m",
+      etiqueta_opuesto_o_vy: "h = ?",
+      etiqueta_adyacente_o_vx: "",
+      resaltar: "ninguno",
+      pasos_escritos: []
+    }
+  },
+  {
+    titulo: "Fuerza inclinada (Vectores)",
+    enunciado: "Un estudiante hala una caja con una cuerda aplicando una fuerza de $20\\text{ N}$ con un ángulo de $30^\\circ$ respecto al suelo horizontal. Determina el valor de las componentes horizontal ($F_x$) y vertical ($F_y$) de esa fuerza.",
+    saludo: "¡Hola! Ya ubiqué el vector de fuerza de $20\\text{ N}$ a $30^\\circ$ en el plano del tablero. Antes de usar cualquier fórmula, observando esa inclinación de $30^\\circ$, ¿cuál de las dos componentes ($F_x$ o $F_y$) crees que tendrá mayor valor y por qué?",
+    tableroInicial: {
+      tipo_figura: "plano_vectorial",
+      angulo: 30,
+      etiqueta_hipotenusa_o_magnitud: "20 N",
+      etiqueta_opuesto_o_vy: "Fy = ?",
+      etiqueta_adyacente_o_vx: "Fx = ?",
+      resaltar: "ninguno",
+      pasos_escritos: []
+    }
+  },
+  {
+    titulo: "Sombra de un poste (Trigonometría)",
+    enunciado: "Un poste vertical proyecta una sombra horizontal de $6.5\\text{ m}$ cuando los rayos del sol forman un ángulo de $50^\\circ$ con el suelo. ¿Cuál es la altura del poste?",
+    saludo: "¡Hola! Observa el esquema en el tablero: tenemos la sombra en el suelo de $6.5\\text{ m}$ y el ángulo de $50^\\circ$. ¿Qué lados del triángulo rectángulo relacionan el dato que conocemos con la altura $h$ que queremos hallar?",
+    tableroInicial: {
+      tipo_figura: "triangulo_rectangulo",
+      angulo: 50,
+      etiqueta_hipotenusa_o_magnitud: "",
+      etiqueta_opuesto_o_vy: "h = ?",
+      etiqueta_adyacente_o_vx: "6.5 m",
+      resaltar: "ninguno",
+      pasos_escritos: []
+    }
+  },
+  {
+    titulo: "Ejercicio libre",
+    enunciado: "Escribe el enunciado de tu ejercicio de trigonometría o vectores, o tómale una foto a tu cuaderno con el botón 📷.",
+    saludo: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
+    tableroInicial: {
+      tipo_figura: "ninguna",
+      angulo: 0,
+      etiqueta_hipotenusa_o_magnitud: "",
+      etiqueta_opuesto_o_vy: "",
+      etiqueta_adyacente_o_vx: "",
+      resaltar: "ninguno",
+      pasos_escritos: []
+    }
+  }
+];
+
+const NOMBRES_FASES = {
+  1: "Fase 1: Comprender",
+  2: "Fase 2: Planear",
+  3: "Fase 3: Ejecutar",
+  4: "Fase 4: Verificar"
+};
+
+let historial = [];
+let fotoCuadernoBase64 = null;
+let hayTrazosUsuario = false;
+let dibujando = false;
+let colorLapiz = "#e11d48";
+
+// Elementos del DOM
+const selectorEjercicio = document.getElementById("selector-ejercicio");
+const enunciadoEl = document.getElementById("enunciado-problema");
+const svgTablero = document.getElementById("tablero-profesor");
+const canvasDibujo = document.getElementById("capa-dibujo");
+const ctx = canvasDibujo.getContext("2d");
+const listaPasos = document.getElementById("lista-pasos");
+const historialChat = document.getElementById("historial-chat");
+const inputMensaje = document.getElementById("input-mensaje");
+const btnEnviar = document.getElementById("btn-enviar");
+const btnFoto = document.getElementById("btn-foto");
+const inputFoto = document.getElementById("input-foto");
+const previewAdjunto = document.getElementById("preview-adjunto");
+const imgPreview = document.getElementById("img-preview");
+const btnQuitarFoto = document.getElementById("btn-quitar-foto");
+const badgePolya = document.getElementById("badge-polya");
+const estadoDibujo = document.getElementById("estado-dibujo");
+
+function renderizarMatematica(elemento) {
+  if (window.renderMathInElement) {
+    renderMathInElement(elemento, {
+      delimiters: [
+        { left: "$$", right: "$$", display: true },
+        { left: "$", right: "$", display: false }
+      ],
+      throwOnError: false
+    });
+  }
+}
+
+function agregarMensajeChat(rol, texto, imagenUrl = null) {
+  const div = document.createElement("div");
+  div.className = `mensaje ${rol}`;
+  div.textContent = texto;
+
+  if (imagenUrl) {
+    const img = document.createElement("img");
+    img.src = imagenUrl;
+    div.appendChild(img);
+  }
+
+  historialChat.appendChild(div);
+  renderizarMatematica(div);
+  historialChat.scrollTop = historialChat.scrollHeight;
+}
+
+function dibujarTablero(t) {
+  // Cuadrícula de fondo tipo cuaderno
+  let svgHtml = `<defs>
+    <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
+      <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#f1f5f9" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="500" height="300" fill="url(#grid)" />`;
+
+  const colorNormal = "#1e293b";
+  const colorResaltado = "#f59e0b";
+
+  if (t.tipo_figura === "triangulo_rectangulo") {
+    const cHip = t.resaltar === "hipotenusa" ? colorResaltado : colorNormal;
+    const cOpu = t.resaltar === "opuesto" ? colorResaltado : colorNormal;
+    const cAdy = t.resaltar === "adyacente" ? colorResaltado : colorNormal;
+    const cAng = t.resaltar === "angulo" ? colorResaltado : "#2563eb";
+
+    svgHtml += `
+      <!-- Cateto adyacente (base) -->
+      <line x1="90" y1="245" x2="390" y2="245" stroke="${cAdy}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-linecap="round"/>
+      <!-- Cateto opuesto (altura) -->
+      <line x1="390" y1="245" x2="390" y2="75" stroke="${cOpu}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-linecap="round"/>
+      <!-- Hipotenusa -->
+      <line x1="90" y1="245" x2="390" y2="75" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round"/>
+      <!-- Ángulo recto -->
+      <polyline points="372,245 372,227 390,227" fill="none" stroke="#64748b" stroke-width="2"/>
+      <!-- Arco del ángulo -->
+      <path d="M 145 245 A 55 55 0 0 0 137 218" fill="none" stroke="${cAng}" stroke-width="3"/>
+      <text x="155" y="233" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${t.angulo ? t.angulo + "°" : "θ"}</text>
+      <!-- Etiquetas -->
+      <text x="215" y="142" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${t.etiqueta_hipotenusa_o_magnitud || ""}</text>
+      <text x="402" y="165" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${t.etiqueta_opuesto_o_vy || ""}</text>
+      <text x="220" y="270" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${t.etiqueta_adyacente_o_vx || ""}</text>
+    `;
+  } else if (t.tipo_figura === "plano_vectorial") {
+    const cMag = t.resaltar === "hipotenusa" ? colorResaltado : "#2563eb";
+    const cVy = t.resaltar === "opuesto" ? colorResaltado : "#16a34a";
+    const cVx = t.resaltar === "adyacente" ? colorResaltado : "#dc2626";
+    const cAng = t.resaltar === "angulo" ? colorResaltado : "#7c3aed";
+
+    svgHtml += `
+      <!-- Ejes X y Y -->
+      <line x1="60" y1="240" x2="440" y2="240" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="440,240 430,235 430,245" fill="#94a3b8"/>
+      <text x="445" y="244" font-family="sans-serif" font-size="13" fill="#64748b">X</text>
+
+      <line x1="100" y1="270" x2="100" y2="35" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="100,35 95,45 105,45" fill="#94a3b8"/>
+      <text x="95" y="25" font-family="sans-serif" font-size="13" fill="#64748b">Y</text>
+
+      <!-- Componente Vx -->
+      <line x1="100" y1="240" x2="350" y2="240" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
+      <text x="200" y="265" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${t.etiqueta_adyacente_o_vx || ""}</text>
+
+      <!-- Componente Vy -->
+      <line x1="350" y1="240" x2="350" y2="95" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
+      <text x="362" y="170" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${t.etiqueta_opuesto_o_vy || ""}</text>
+
+      <!-- Vector principal -->
+      <line x1="100" y1="240" x2="350" y2="95" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="350,95 335,97 341,108" fill="${cMag}"/>
+      <text x="195" y="148" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${t.etiqueta_hipotenusa_o_magnitud || ""}</text>
+
+      <!-- Arco del ángulo -->
+      <path d="M 155 240 A 55 55 0 0 0 147 212" fill="none" stroke="${cAng}" stroke-width="3"/>
+      <text x="165" y="228" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${t.angulo ? t.angulo + "°" : "θ"}</text>
+    `;
+  } else {
+    svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8">Tablero listo para representar tu problema</text>`;
+  }
+
+  svgTablero.innerHTML = svgHtml;
+
+  // Actualizar pasos algebraicos
+  listaPasos.innerHTML = "";
+  if (!t.pasos_escritos || t.pasos_escritos.length === 0) {
+    listaPasos.innerHTML = `<li class="paso-vacio">Aquí aparecerán tus ecuaciones a medida que las resuelvas en el chat...</li>`;
+  } else {
+    t.pasos_escritos.forEach((paso) => {
+      const li = document.createElement("li");
+      li.textContent = paso;
+      listaPasos.appendChild(li);
+    });
+    renderizarMatematica(listaPasos);
+  }
+}
+
+function cargarEjercicio(indice) {
+  const ej = EJERCICIOS[indice];
+  historial = [];
+  historialChat.innerHTML = "";
+  limpiarCanvasUsuario();
+  quitarFoto();
+
+  enunciadoEl.textContent = ej.enunciado;
+  renderizarMatematica(enunciadoEl);
+  dibujarTablero(ej.tableroInicial);
+  badgePolya.textContent = NOMBRES_FASES[1];
+
+  agregarMensajeChat("tutor", ej.saludo);
+  historial.push({ role: "model", text: ej.saludo });
+}
+
+// --- LÓGICA DEL LÁPIZ SOBRE EL TABLERO ---
+function obtenerPosicion(e) {
+  const rect = canvasDibujo.getBoundingClientRect();
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * canvasDibujo.width,
+    y: ((e.clientY - rect.top) / rect.height) * canvasDibujo.height
+  };
+}
+
+canvasDibujo.addEventListener("pointerdown", (e) => {
+  dibujando = true;
+  const pos = obtenerPosicion(e);
+  ctx.beginPath();
+  ctx.moveTo(pos.x, pos.y);
+});
+
+canvasDibujo.addEventListener("pointermove", (e) => {
+  if (!dibujando) return;
+  const pos = obtenerPosicion(e);
+  ctx.strokeStyle = colorLapiz;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineTo(pos.x, pos.y);
+  ctx.stroke();
+  hayTrazosUsuario = true;
+  estadoDibujo.classList.remove("oculto");
+});
+
+window.addEventListener("pointerup", () => {
+  dibujando = false;
+});
+
+function limpiarCanvasUsuario() {
+  ctx.clearRect(0, 0, canvasDibujo.width, canvasDibujo.height);
+  hayTrazosUsuario = false;
+  estadoDibujo.classList.add("oculto");
+}
+
+document.getElementById("btn-limpiar-dibujo").addEventListener("click", limpiarCanvasUsuario);
+
+document.querySelectorAll(".btn-color").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".btn-color").forEach((b) => b.classList.remove("activo"));
+    btn.classList.add("activo");
+    colorLapiz = btn.dataset.color;
+  });
+});
+
+// Fusionar el tablero SVG del profesor con el dibujo a mano del estudiante
+function exportarTableroCombinado() {
+  return new Promise((resolve) => {
+    const svgString = new XMLSerializer().serializeToString(svgTablero);
+    const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(svgBlob);
+    const img = new Image();
+
+    img.onload = () => {
+      const combinado = document.createElement("canvas");
+      combinado.width = 500;
+      combinado.height = 300;
+      const cCtx = combinado.getContext("2d");
+      cCtx.fillStyle = "#ffffff";
+      cCtx.fillRect(0, 0, 500, 300);
+      cCtx.drawImage(img, 0, 0);
+      cCtx.drawImage(canvasDibujo, 0, 0);
+      URL.revokeObjectURL(url);
+      resolve(combinado.toDataURL("image/jpeg", 0.85));
+    };
+    img.src = url;
+  });
+}
+
+// --- LÓGICA DE CÁMARA / FOTO DEL CUADERNO ---
+btnFoto.addEventListener("click", () => inputFoto.click());
+
+inputFoto.addEventListener("change", (e) => {
+  const archivo = e.target.files[0];
+  if (!archivo) return;
+
+  const lector = new FileReader();
+  lector.onload = (evento) => {
+    const img = new Image();
+    img.onload = () => {
+      // Comprimir imagen a máximo 1024px para que suba rápido en clase
+      const maxAncho = 1024;
+      const escala = img.width > maxAncho ? maxAncho / img.width : 1;
+      const canvasTemp = document.createElement("canvas");
+      canvasTemp.width = img.width * escala;
+      canvasTemp.height = img.height * escala;
+      canvasTemp.getContext("2d").drawImage(img, 0, 0, canvasTemp.width, canvasTemp.height);
+
+      fotoCuadernoBase64 = canvasTemp.toDataURL("image/jpeg", 0.78);
+      imgPreview.src = fotoCuadernoBase64;
+      previewAdjunto.classList.remove("oculto");
+    };
+    img.src = evento.target.result;
+  };
+  lector.readAsDataURL(archivo);
+});
+
+function quitarFoto() {
+  fotoCuadernoBase64 = null;
+  inputFoto.value = "";
+  previewAdjunto.classList.add("oculto");
+}
+
+btnQuitarFoto.addEventListener("click", quitarFoto);
+
+// --- ENVÍO AL BACKEND ---
+async function enviarMensaje() {
+  const textoUsuario = inputMensaje.value.trim();
+  if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
+
+  let imagenAEnviar = null;
+  let tipoImagen = null;
+
+  if (fotoCuadernoBase64) {
+    imagenAEnviar = fotoCuadernoBase64;
+    tipoImagen = "foto_cuaderno";
+  } else if (hayTrazosUsuario) {
+    imagenAEnviar = await exportarTableroCombinado();
+    tipoImagen = "dibujo_tablero";
+  }
+
+  const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
+  agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
+
+  inputMensaje.value = "";
+  btnEnviar.disabled = true;
+  btnEnviar.textContent = "Pensando...";
+
+  try {
+    const respuesta = await fetch("/api/tutor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        codigoEstudiante: document.getElementById("codigo-estudiante").value || "anonimo",
+        enunciado: EJERCICIOS[selectorEjercicio.value].enunciado,
+        historial: historial.slice(-8), // Solo últimos 8 turnos para ahorrar tokens
+        mensaje: textoUsuario,
+        imagenBase64: imagenAEnviar,
+        tipoImagen: tipoImagen
+      })
+    });
+
+    const data = await respuesta.json();
+    if (!respuesta.ok) throw new Error(data.error || "Error en el servidor");
+
+    const tutor = data.respuesta;
+    badgePolya.textContent = NOMBRES_FASES[tutor.fase_polya] || "Fase 1: Comprender";
+    dibujarTablero(tutor.tablero);
+    agregarMensajeChat("tutor", tutor.mensaje_chat);
+
+    historial.push({ role: "user", text: textoMostrado });
+    historial.push({ role: "model", text: tutor.mensaje_chat });
+
+    limpiarCanvasUsuario();
+    quitarFoto();
+  } catch (err) {
+    agregarMensajeChat("tutor", "⚠️ Hubo un problema de conexión con el tutor. Espera unos segundos e intenta de nuevo.");
+    console.error(err);
+  } finally {
+    btnEnviar.disabled = false;
+    btnEnviar.textContent = "Enviar";
+  }
+}
+
+btnEnviar.addEventListener("click", enviarMensaje);
+inputMensaje.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    enviarMensaje();
+  }
+});
+
+selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(e.target.value));
+
+// Iniciar con el primer ejercicio
+window.addEventListener("DOMContentLoaded", () => cargarEjercicio(0));
