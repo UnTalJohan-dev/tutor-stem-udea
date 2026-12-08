@@ -119,7 +119,10 @@ module.exports = async function handler(req, res) {
           generationConfig: {
             response_mime_type: "application/json",
             response_schema: ESQUEMA_RESPUESTA,
-            temperature: 0.4
+            temperature: 0.4,
+            thinkingConfig: {
+              thinkingLevel: "LOW"
+            }
           }
         })
       }
