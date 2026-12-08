@@ -117,7 +117,6 @@ function agregarMensajeChat(rol, texto, imagenUrl = null) {
 }
 
 function dibujarTablero(t) {
-  // Cuadrícula de fondo tipo cuaderno
   let svgHtml = `<defs>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
       <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#f1f5f9" stroke-width="1"/>
@@ -286,7 +285,7 @@ function exportarTableroCombinado() {
       cCtx.drawImage(img, 0, 0);
       cCtx.drawImage(canvasDibujo, 0, 0);
       URL.revokeObjectURL(url);
-      resolve(combinado.toDataURL("image/jpeg", 0.85));
+      resolve(combinado.toDataURL("image/jpeg", 0.8));
     };
     img.src = url;
   });
@@ -303,7 +302,7 @@ inputFoto.addEventListener("change", (e) => {
   lector.onload = (evento) => {
     const img = new Image();
     img.onload = () => {
-      // Comprimir imagen a máximo 1024px para que suba rápido en clase
+      // Comprimir imagen a máximo 768px para subida rápida
       const maxAncho = 768;
       const escala = img.width > maxAncho ? maxAncho / img.width : 1;
       const canvasTemp = document.createElement("canvas");
@@ -328,7 +327,7 @@ function quitarFoto() {
 
 btnQuitarFoto.addEventListener("click", quitarFoto);
 
-// --- ENVÍO AL BACKEND ---
+// --- ENVÍO AL BACKEND CON REINTENTO AUTOMÁTICO ---
 async function enviarMensaje() {
   const textoUsuario = inputMensaje.value.trim();
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
@@ -347,26 +346,58 @@ async function enviarMensaje() {
   const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
+  // Si está en "Ejercicio libre" (opción 3), fija el primer enunciado en el cuadro superior
+  if (selectorEjercicio.value === "3" && historial.length === 1 && textoUsuario) {
+    EJERCICIOS[3].enunciado = textoUsuario;
+    enunciadoEl.textContent = textoUsuario;
+    renderizarMatematica(enunciadoEl);
+  }
+
   inputMensaje.value = "";
   btnEnviar.disabled = true;
   btnEnviar.textContent = "Pensando...";
 
   try {
-    const respuesta = await fetch("/api/tutor", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        codigoEstudiante: document.getElementById("codigo-estudiante").value || "anonimo",
-        enunciado: EJERCICIOS[selectorEjercicio.value].enunciado,
-        historial: historial.slice(-8), // Solo últimos 8 turnos para ahorrar tokens
-        mensaje: textoUsuario,
-        imagenBase64: imagenAEnviar,
-        tipoImagen: tipoImagen
-      })
-    });
+    let data = null;
+    let ultimoError = "";
 
-    const data = await respuesta.json();
-    if (!respuesta.ok) throw new Error(data.error || "Error en el servidor");
+    // Intenta hasta 2 veces automáticamente si hay un corte momentáneo
+    for (let intento = 1; intento <= 2; intento++) {
+      try {
+        const respuesta = await fetch("/api/tutor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            codigoEstudiante: document.getElementById("codigo-estudiante").value || "anonimo",
+            enunciado: EJERCICIOS[selectorEjercicio.value].enunciado,
+            historial: historial.slice(-6),
+            mensaje: textoUsuario,
+            imagenBase64: imagenAEnviar,
+            tipoImagen: tipoImagen
+          })
+        });
+
+        const textoCrudo = await respuesta.text();
+        data = JSON.parse(textoCrudo);
+
+        if (respuesta.ok && data.respuesta) {
+          ultimoError = "";
+          break;
+        } else {
+          ultimoError = data.error || `Error ${respuesta.status}`;
+        }
+      } catch (e) {
+        ultimoError = "Tiempo de espera agotado o respuesta incompleta";
+      }
+
+      if (intento === 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+
+    if (ultimoError || !data || !data.respuesta) {
+      throw new Error(ultimoError || "No se pudo obtener respuesta");
+    }
 
     const tutor = data.respuesta;
     badgePolya.textContent = NOMBRES_FASES[tutor.fase_polya] || "Fase 1: Comprender";
@@ -379,7 +410,7 @@ async function enviarMensaje() {
     limpiarCanvasUsuario();
     quitarFoto();
   } catch (err) {
-    agregarMensajeChat("tutor", "⚠️ Hubo un problema de conexión con el tutor. Espera unos segundos e intenta de nuevo.");
+    agregarMensajeChat("tutor", `⚠️ No se pudo conectar (${err.message}). Intenta enviar de nuevo.`);
     console.error(err);
   } finally {
     btnEnviar.disabled = false;
@@ -397,5 +428,4 @@ inputMensaje.addEventListener("keydown", (e) => {
 
 selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(e.target.value));
 
-// Iniciar con el primer ejercicio
 window.addEventListener("DOMContentLoaded", () => cargarEjercicio(0));
