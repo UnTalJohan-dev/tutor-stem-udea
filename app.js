@@ -304,14 +304,14 @@ inputFoto.addEventListener("change", (e) => {
     const img = new Image();
     img.onload = () => {
       // Comprimir imagen a máximo 1024px para que suba rápido en clase
-      const maxAncho = 1024;
+      const maxAncho = 768;
       const escala = img.width > maxAncho ? maxAncho / img.width : 1;
       const canvasTemp = document.createElement("canvas");
       canvasTemp.width = img.width * escala;
       canvasTemp.height = img.height * escala;
       canvasTemp.getContext("2d").drawImage(img, 0, 0, canvasTemp.width, canvasTemp.height);
 
-      fotoCuadernoBase64 = canvasTemp.toDataURL("image/jpeg", 0.78);
+      fotoCuadernoBase64 = canvasTemp.toDataURL("image/jpeg", 0.65);
       imgPreview.src = fotoCuadernoBase64;
       previewAdjunto.classList.remove("oculto");
     };
