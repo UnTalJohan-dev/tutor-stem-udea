@@ -167,8 +167,19 @@ if (SpeechRecognition) {
   };
 
   reconocimiento.onerror = (event) => {
+    grabandoVoz = false;
+    btnMicrofono.textContent = "🎙️";
+    btnMicrofono.style.background = "";
+    inputMensaje.placeholder = "Escribe tu respuesta, dicta con 🎙️, dibuja en el tablero o sube foto...";
+
     if (event.error === "not-allowed") {
-      alert("Permite el acceso al micrófono en la barra del navegador para poder dictar tu respuesta.");
+      alert("Permite el acceso al micrófono en el ícono de la barra de direcciones para poder dictar.");
+    } else if (event.error === "audio-capture") {
+      alert("No se detectó ningún micrófono conectado en este computador.");
+    } else if (event.error === "network") {
+      alert("Este navegador bloquea el dictado por voz. Ábrelo en Google Chrome o Microsoft Edge.");
+    } else if (event.error !== "aborted" && event.error !== "no-speech") {
+      alert("No se pudo usar el micrófono (" + event.error + ").");
     }
   };
 
@@ -179,17 +190,38 @@ if (SpeechRecognition) {
     btnMicrofono.title = "Dictar respuesta con el micrófono";
     inputMensaje.placeholder = "Escribe tu respuesta, dicta con 🎙️, dibuja en el tablero o sube foto...";
   };
+}
 
+if (btnMicrofono) {
   btnMicrofono.addEventListener("click", () => {
+    if (!reconocimiento) {
+      alert("Tu navegador no soporta dictado por voz. Prueba en Google Chrome o Microsoft Edge.");
+      return;
+    }
+
     if (grabandoVoz) {
       reconocimiento.stop();
     } else {
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      reconocimiento.start();
+      try {
+        inputMensaje.placeholder = "Activando micrófono...";
+        reconocimiento.start();
+      } catch (err) {
+        console.error(err);
+      }
     }
   });
-} else {
-  btnMicrofono.style.display = "none";
+}
+
+// Repara comandos LaTeX si JSON interpretó \t, \f, \r o \b como caracteres de control
+function limpiarLatexCorrupto(texto) {
+  if (!texto) return "";
+  return texto
+    .replace(/\^\s*ext\{o\}/g, "^\\circ")
+    .replace(/\t(ext|an|heta|imes|riangle|o\b)/g, "\\t$1")
+    .replace(/\f(rac)/g, "\\f$1")
+    .replace(/\r(ight|ho)/g, "\\r$1")
+    .replace(/\x08(eta|egin|ar)/g, "\\b$1");
 }
 
 function renderizarMatematica(elemento) {
@@ -209,7 +241,7 @@ function agregarMensajeChat(rol, texto, imagenUrl = null, textoParaVoz = null) {
   div.className = `mensaje ${rol}`;
 
   const spanTexto = document.createElement("span");
-  spanTexto.textContent = texto;
+  spanTexto.textContent = rol === "tutor" ? limpiarLatexCorrupto(texto) : texto;
   div.appendChild(spanTexto);
 
   if (rol === "tutor" && textoParaVoz && "speechSynthesis" in window) {
@@ -313,7 +345,7 @@ function dibujarTablero(t) {
   } else {
     t.pasos_escritos.forEach((paso) => {
       const li = document.createElement("li");
-      li.textContent = paso;
+      li.textContent = limpiarLatexCorrupto(paso);
       listaPasos.appendChild(li);
     });
     renderizarMatematica(listaPasos);
