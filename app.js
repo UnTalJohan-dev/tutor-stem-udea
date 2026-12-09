@@ -3,6 +3,7 @@ const EJERCICIOS = [
     titulo: "Rampa de acceso (Trigonometría)",
     enunciado: "Para construir una rampa de acceso en la institución, se instala una tabla de $4\\text{ m}$ de longitud formando un ángulo de $25^\\circ$ con el suelo horizontal. ¿Qué altura alcanza el extremo superior de la rampa?",
     saludo: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los $4\\text{ m}$ y el ángulo de $25^\\circ$. Para empezar (Fase 1), ¿qué lado del triángulo representa la altura $h$ que buscamos y qué datos tenemos?",
+    saludoVoz: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los cuatro metros y el ángulo de veinticinco grados. Para empezar, ¿qué lado del triángulo representa la altura hache que buscamos y qué datos tenemos?",
     tableroInicial: {
       tipo_figura: "triangulo_rectangulo",
       angulo: 25,
@@ -17,6 +18,7 @@ const EJERCICIOS = [
     titulo: "Fuerza inclinada (Vectores)",
     enunciado: "Un estudiante hala una caja con una cuerda aplicando una fuerza de $20\\text{ N}$ con un ángulo de $30^\\circ$ respecto al suelo horizontal. Determina el valor de las componentes horizontal ($F_x$) y vertical ($F_y$) de esa fuerza.",
     saludo: "¡Hola! Ya ubiqué el vector de fuerza de $20\\text{ N}$ a $30^\\circ$ en el plano del tablero. Antes de usar cualquier fórmula, observando esa inclinación de $30^\\circ$, ¿cuál de las dos componentes ($F_x$ o $F_y$) crees que tendrá mayor valor y por qué?",
+    saludoVoz: "¡Hola! Ya ubiqué el vector de fuerza de veinte newtons a treinta grados en el plano del tablero. Antes de usar cualquier fórmula, observando esa inclinación de treinta grados, ¿cuál de las dos componentes, efe equis o efe ye, crees que tendrá mayor valor y por qué?",
     tableroInicial: {
       tipo_figura: "plano_vectorial",
       angulo: 30,
@@ -31,6 +33,7 @@ const EJERCICIOS = [
     titulo: "Sombra de un poste (Trigonometría)",
     enunciado: "Un poste vertical proyecta una sombra horizontal de $6.5\\text{ m}$ cuando los rayos del sol forman un ángulo de $50^\\circ$ con el suelo. ¿Cuál es la altura del poste?",
     saludo: "¡Hola! Observa el esquema en el tablero: tenemos la sombra en el suelo de $6.5\\text{ m}$ y el ángulo de $50^\\circ$. ¿Qué lados del triángulo rectángulo relacionan el dato que conocemos con la altura $h$ que queremos hallar?",
+    saludoVoz: "¡Hola! Observa el esquema en el tablero: tenemos la sombra en el suelo de seis punto cinco metros y el ángulo de cincuenta grados. ¿Qué lados del triángulo rectángulo relacionan el dato que conocemos con la altura hache que queremos hallar?",
     tableroInicial: {
       tipo_figura: "triangulo_rectangulo",
       angulo: 50,
@@ -45,6 +48,7 @@ const EJERCICIOS = [
     titulo: "Ejercicio libre",
     enunciado: "Escribe el enunciado de tu ejercicio de trigonometría o vectores, o tómale una foto a tu cuaderno con el botón 📷.",
     saludo: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
+    saludoVoz: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
     tableroInicial: {
       tipo_figura: "ninguna",
       angulo: 0,
@@ -69,6 +73,8 @@ let fotoCuadernoBase64 = null;
 let hayTrazosUsuario = false;
 let dibujando = false;
 let colorLapiz = "#e11d48";
+let vozActiva = true;
+let vozSeleccionada = null;
 
 // Elementos del DOM
 const selectorEjercicio = document.getElementById("selector-ejercicio");
@@ -87,6 +93,51 @@ const imgPreview = document.getElementById("img-preview");
 const btnQuitarFoto = document.getElementById("btn-quitar-foto");
 const badgePolya = document.getElementById("badge-polya");
 const estadoDibujo = document.getElementById("estado-dibujo");
+const btnVoz = document.getElementById("btn-voz");
+
+// --- LÓGICA DE VOZ (WEB SPEECH API) ---
+function cargarMejorVozEspanol() {
+  if (!("speechSynthesis" in window)) return;
+  const voces = window.speechSynthesis.getVoices();
+  if (!voces.length) return;
+
+  vozSeleccionada =
+    voces.find((v) => v.lang.startsWith("es") && (v.name.includes("Google") || v.name.includes("Microsoft") || v.name.includes("Natural"))) ||
+    voces.find((v) => v.lang === "es-CO" || v.lang === "es-MX" || v.lang === "es-US" || v.lang === "es-ES") ||
+    voces.find((v) => v.lang.startsWith("es")) ||
+    null;
+}
+
+if ("speechSynthesis" in window) {
+  cargarMejorVozEspanol();
+  window.speechSynthesis.onvoiceschanged = cargarMejorVozEspanol;
+}
+
+function hablarTexto(texto, forzar = false) {
+  if ((!vozActiva && !forzar) || !("speechSynthesis" in window) || !texto) return;
+
+  window.speechSynthesis.cancel();
+  const limpio = texto.replace(/[*#_`$\\]/g, "");
+  const locucion = new SpeechSynthesisUtterance(limpio);
+  locucion.lang = "es-CO";
+  if (vozSeleccionada) locucion.voice = vozSeleccionada;
+  locucion.rate = 1.02;
+  locucion.pitch = 1.0;
+
+  window.speechSynthesis.speak(locucion);
+}
+
+btnVoz.addEventListener("click", () => {
+  vozActiva = !vozActiva;
+  if (vozActiva) {
+    btnVoz.textContent = "🔊 Voz: ON";
+    btnVoz.style.background = "#2563eb";
+  } else {
+    btnVoz.textContent = "🔇 Voz: OFF";
+    btnVoz.style.background = "#475569";
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+});
 
 function renderizarMatematica(elemento) {
   if (window.renderMathInElement) {
@@ -100,10 +151,23 @@ function renderizarMatematica(elemento) {
   }
 }
 
-function agregarMensajeChat(rol, texto, imagenUrl = null) {
+function agregarMensajeChat(rol, texto, imagenUrl = null, textoParaVoz = null) {
   const div = document.createElement("div");
   div.className = `mensaje ${rol}`;
-  div.textContent = texto;
+
+  const spanTexto = document.createElement("span");
+  spanTexto.textContent = texto;
+  div.appendChild(spanTexto);
+
+  if (rol === "tutor" && textoParaVoz && "speechSynthesis" in window) {
+    const btnEscuchar = document.createElement("button");
+    btnEscuchar.type = "button";
+    btnEscuchar.textContent = " 🔈";
+    btnEscuchar.title = "Escuchar este mensaje";
+    btnEscuchar.style.cssText = "background: none; border: none; cursor: pointer; font-size: 1rem; margin-left: 6px; vertical-align: middle;";
+    btnEscuchar.addEventListener("click", () => hablarTexto(textoParaVoz, true));
+    div.appendChild(btnEscuchar);
+  }
 
   if (imagenUrl) {
     const img = document.createElement("img");
@@ -112,7 +176,7 @@ function agregarMensajeChat(rol, texto, imagenUrl = null) {
   }
 
   historialChat.appendChild(div);
-  renderizarMatematica(div);
+  renderizarMatematica(spanTexto);
   historialChat.scrollTop = historialChat.scrollHeight;
 }
 
@@ -209,14 +273,16 @@ function cargarEjercicio(indice) {
   historialChat.innerHTML = "";
   limpiarCanvasUsuario();
   quitarFoto();
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 
   enunciadoEl.textContent = ej.enunciado;
   renderizarMatematica(enunciadoEl);
   dibujarTablero(ej.tableroInicial);
   badgePolya.textContent = NOMBRES_FASES[1];
 
-  agregarMensajeChat("tutor", ej.saludo);
+  agregarMensajeChat("tutor", ej.saludo, null, ej.saludoVoz);
   historial.push({ role: "model", text: ej.saludo });
+  hablarTexto(ej.saludoVoz);
 }
 
 // --- LÓGICA DEL LÁPIZ SOBRE EL TABLERO ---
@@ -302,7 +368,6 @@ inputFoto.addEventListener("change", (e) => {
   lector.onload = (evento) => {
     const img = new Image();
     img.onload = () => {
-      // Comprimir imagen a máximo 768px para subida rápida
       const maxAncho = 768;
       const escala = img.width > maxAncho ? maxAncho / img.width : 1;
       const canvasTemp = document.createElement("canvas");
@@ -332,6 +397,8 @@ async function enviarMensaje() {
   const textoUsuario = inputMensaje.value.trim();
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
 
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
   let imagenAEnviar = null;
   let tipoImagen = null;
 
@@ -346,7 +413,6 @@ async function enviarMensaje() {
   const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
-  // Si está en "Ejercicio libre" (opción 3), fija el primer enunciado en el cuadro superior
   if (selectorEjercicio.value === "3" && historial.length === 1 && textoUsuario) {
     EJERCICIOS[3].enunciado = textoUsuario;
     enunciadoEl.textContent = textoUsuario;
@@ -361,7 +427,6 @@ async function enviarMensaje() {
     let data = null;
     let ultimoError = "";
 
-    // Intenta hasta 2 veces automáticamente si hay un corte momentáneo
     for (let intento = 1; intento <= 2; intento++) {
       try {
         const respuesta = await fetch("/api/tutor", {
@@ -400,9 +465,12 @@ async function enviarMensaje() {
     }
 
     const tutor = data.respuesta;
+    const textoVozFinal = tutor.texto_voz || tutor.mensaje_chat;
+
     badgePolya.textContent = NOMBRES_FASES[tutor.fase_polya] || "Fase 1: Comprender";
     dibujarTablero(tutor.tablero);
-    agregarMensajeChat("tutor", tutor.mensaje_chat);
+    agregarMensajeChat("tutor", tutor.mensaje_chat, null, textoVozFinal);
+    hablarTexto(textoVozFinal);
 
     historial.push({ role: "user", text: textoMostrado });
     historial.push({ role: "model", text: tutor.mensaje_chat });
