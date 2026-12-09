@@ -74,6 +74,7 @@ let hayTrazosUsuario = false;
 let dibujando = false;
 let colorLapiz = "#e11d48";
 let vozActiva = true;
+let vocesDisponibles = [];
 let vozSeleccionada = null;
 let grabandoVoz = false;
 
@@ -96,23 +97,67 @@ const btnQuitarFoto = document.getElementById("btn-quitar-foto");
 const badgePolya = document.getElementById("badge-polya");
 const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
+const selectorVoz = document.getElementById("selector-voz");
 
-// --- LÓGICA DE SALIDA DE VOZ (EL PROFE HABLA) ---
-function cargarMejorVozEspanol() {
-  if (!("speechSynthesis" in window)) return;
-  const voces = window.speechSynthesis.getVoices();
-  if (!voces.length) return;
+// --- LÓGICA DE SALIDA DE VOZ Y SELECTOR ---
+function poblarVocesEspanol() {
+  if (!("speechSynthesis" in window)) {
+    if (selectorVoz) selectorVoz.style.display = "none";
+    return;
+  }
 
-  vozSeleccionada =
-    voces.find((v) => v.lang.startsWith("es") && (v.name.includes("Google") || v.name.includes("Microsoft") || v.name.includes("Natural"))) ||
-    voces.find((v) => v.lang === "es-CO" || v.lang === "es-MX" || v.lang === "es-US" || v.lang === "es-ES") ||
-    voces.find((v) => v.lang.startsWith("es")) ||
-    null;
+  const todas = window.speechSynthesis.getVoices();
+  if (!todas.length) return;
+
+  const enEspanol = todas.filter((v) => v.lang.toLowerCase().startsWith("es"));
+  vocesDisponibles = enEspanol.length ? enEspanol : todas;
+
+  const vozGuardada = localStorage.getItem("elprofe_voz_preferida");
+  selectorVoz.innerHTML = "";
+
+  vocesDisponibles.forEach((voz, idx) => {
+    const opt = document.createElement("option");
+    opt.value = voz.name;
+    const nombreLimpio = voz.name
+      .replace("Microsoft ", "")
+      .replace("Google ", "")
+      .replace("Online (Natural) - ", "")
+      .replace("Spanish ", "");
+    opt.textContent = `${nombreLimpio} (${voz.lang})`;
+    selectorVoz.appendChild(opt);
+  });
+
+  // Priorizar voz guardada, o una voz masculina/natural en español por defecto
+  const encontrada =
+    vocesDisponibles.find((v) => v.name === vozGuardada) ||
+    vocesDisponibles.find((v) => /Gonzalo|Jorge|Alonso|Raúl|Pablo|Álvaro/i.test(v.name)) ||
+    vocesDisponibles.find((v) => v.lang === "es-CO" || v.lang === "es-MX" || v.lang === "es-US") ||
+    vocesDisponibles[0];
+
+  if (encontrada) {
+    vozSeleccionada = encontrada;
+    selectorVoz.value = encontrada.name;
+  }
 }
 
 if ("speechSynthesis" in window) {
-  cargarMejorVozEspanol();
-  window.speechSynthesis.onvoiceschanged = cargarMejorVozEspanol;
+  poblarVocesEspanol();
+  window.speechSynthesis.onvoiceschanged = poblarVocesEspanol;
+} else if (selectorVoz) {
+  selectorVoz.style.display = "none";
+}
+
+if (selectorVoz) {
+  selectorVoz.addEventListener("change", () => {
+    const elegida = vocesDisponibles.find((v) => v.name === selectorVoz.value);
+    if (elegida) {
+      vozSeleccionada = elegida;
+      localStorage.setItem("elprofe_voz_preferida", elegida.name);
+      if (vozActiva) {
+        hablarTexto("Hola, así suena mi voz para ayudarte en clase.", true);
+      }
+    }
+  });
 }
 
 function hablarTexto(texto, forzar = false) {
@@ -121,7 +166,7 @@ function hablarTexto(texto, forzar = false) {
   window.speechSynthesis.cancel();
   const limpio = texto.replace(/[*#_`$\\]/g, "");
   const locucion = new SpeechSynthesisUtterance(limpio);
-  locucion.lang = "es-CO";
+  locucion.lang = vozSeleccionada ? vozSeleccionada.lang : "es-CO";
   if (vozSeleccionada) locucion.voice = vozSeleccionada;
   locucion.rate = 1.02;
   locucion.pitch = 1.0;
@@ -134,9 +179,17 @@ btnVoz.addEventListener("click", () => {
   if (vozActiva) {
     btnVoz.textContent = "🔊 Voz: ON";
     btnVoz.style.background = "#2563eb";
+    if (selectorVoz) {
+      selectorVoz.disabled = false;
+      selectorVoz.style.opacity = "1";
+    }
   } else {
     btnVoz.textContent = "🔇 Voz: OFF";
     btnVoz.style.background = "#475569";
+    if (selectorVoz) {
+      selectorVoz.disabled = true;
+      selectorVoz.style.opacity = "0.6";
+    }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 });
