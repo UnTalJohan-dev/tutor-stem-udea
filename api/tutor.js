@@ -9,8 +9,8 @@ REGLAS ESTRICTAS:
    - 3 (Ejecutar): el estudiante despeja y calcula; agrega a "pasos_escritos" SOLO pasos ya validados por él.
    - 4 (Verificar): comprobar sentido físico/geométrico y actualizar etiqueta final.
 4. Imágenes (foto de cuaderno o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
-5. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX ($F_x$, $\\sin(30^\\circ)$).
-6. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "efe sub equis" o "cuatro metros" en lugar de "$\\sin(25^\\circ)$", "$F_x$" o "$4\\text{ m}$").`;
+5. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX con doble barra invertida (ej. $F_x$, $\\sin(30^\\circ)$, $90^\\circ$; NUNCA uses \\text{o} para grados).
+6. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "noventa grados" o "efe sub equis" en lugar de "$\\sin(25^\\circ)$", "$90^\\circ$" o "$F_x$").`;
 
 const ESQUEMA_RESPUESTA = {
   type: "OBJECT",
