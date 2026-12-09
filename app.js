@@ -70,6 +70,7 @@ let vozActiva = true;
 let vocesDisponibles = [];
 let vozSeleccionada = null;
 let grabandoVoz = false;
+let tableroActual = null;
 
 // Elementos del DOM
 const selectorEjercicio = document.getElementById("selector-ejercicio");
@@ -90,6 +91,41 @@ const btnQuitarFoto = document.getElementById("btn-quitar-foto");
 const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
+const btnTema = document.getElementById("btn-tema");
+
+// --- LÓGICA DE TEMA OSCURO / CLARO ---
+function aplicarTema(oscuro) {
+  if (oscuro) {
+    document.body.classList.add("tema-oscuro");
+    if (btnTema) {
+      btnTema.textContent = "☀️ Claro";
+      btnTema.style.background = "#f59e0b";
+      btnTema.style.color = "#0f172a";
+      btnTema.style.borderColor = "#d97706";
+    }
+  } else {
+    document.body.classList.remove("tema-oscuro");
+    if (btnTema) {
+      btnTema.textContent = "🌙 Oscuro";
+      btnTema.style.background = "#334155";
+      btnTema.style.color = "#ffffff";
+      btnTema.style.borderColor = "#475569";
+    }
+  }
+  localStorage.setItem("elprofe_tema", oscuro ? "oscuro" : "claro");
+  if (tableroActual) dibujarTablero(tableroActual);
+}
+
+if (localStorage.getItem("elprofe_tema") === "oscuro") {
+  aplicarTema(true);
+}
+
+if (btnTema) {
+  btnTema.addEventListener("click", () => {
+    const esOscuroAhora = document.body.classList.contains("tema-oscuro");
+    aplicarTema(!esOscuroAhora);
+  });
+}
 
 // --- LÓGICA DE SALIDA DE VOZ Y SELECTOR ---
 function poblarVocesEspanol() {
@@ -310,21 +346,25 @@ function agregarMensajeChat(rol, texto, imagenUrl = null, textoParaVoz = null) {
 }
 
 function dibujarTablero(t) {
+  tableroActual = t;
+  const esOscuro = document.body.classList.contains("tema-oscuro");
+  const colorGrid = esOscuro ? "#1e293b" : "#f1f5f9";
+  const colorNormal = esOscuro ? "#f1f5f9" : "#1e293b";
+  const colorAngRecto = esOscuro ? "#94a3b8" : "#64748b";
+  const colorResaltado = "#f59e0b";
+
   let svgHtml = `<defs>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
-      <path d="M 25 0 L 0 0 0 25" fill="none" stroke="#f1f5f9" stroke-width="1"/>
+      <path d="M 25 0 L 0 0 0 25" fill="none" stroke="${colorGrid}" stroke-width="1"/>
     </pattern>
   </defs>
   <rect width="500" height="300" fill="url(#grid)" />`;
-
-  const colorNormal = "#1e293b";
-  const colorResaltado = "#f59e0b";
 
   if (t.tipo_figura === "triangulo_rectangulo") {
     const cHip = t.resaltar === "hipotenusa" ? colorResaltado : colorNormal;
     const cOpu = t.resaltar === "opuesto" ? colorResaltado : colorNormal;
     const cAdy = t.resaltar === "adyacente" ? colorResaltado : colorNormal;
-    const cAng = t.resaltar === "angulo" ? colorResaltado : "#2563eb";
+    const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
 
     svgHtml += `
       <!-- Cateto adyacente (base) -->
@@ -334,7 +374,7 @@ function dibujarTablero(t) {
       <!-- Hipotenusa -->
       <line x1="90" y1="245" x2="390" y2="75" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round"/>
       <!-- Ángulo recto -->
-      <polyline points="372,245 372,227 390,227" fill="none" stroke="#64748b" stroke-width="2"/>
+      <polyline points="372,245 372,227 390,227" fill="none" stroke="${colorAngRecto}" stroke-width="2"/>
       <!-- Arco del ángulo -->
       <path d="M 145 245 A 55 55 0 0 0 137 218" fill="none" stroke="${cAng}" stroke-width="3"/>
       <text x="155" y="233" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${t.angulo ? t.angulo + "°" : "θ"}</text>
@@ -344,20 +384,20 @@ function dibujarTablero(t) {
       <text x="220" y="270" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${t.etiqueta_adyacente_o_vx || ""}</text>
     `;
   } else if (t.tipo_figura === "plano_vectorial") {
-    const cMag = t.resaltar === "hipotenusa" ? colorResaltado : "#2563eb";
-    const cVy = t.resaltar === "opuesto" ? colorResaltado : "#16a34a";
-    const cVx = t.resaltar === "adyacente" ? colorResaltado : "#dc2626";
-    const cAng = t.resaltar === "angulo" ? colorResaltado : "#7c3aed";
+    const cMag = t.resaltar === "hipotenusa" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
+    const cVy = t.resaltar === "opuesto" ? colorResaltado : (esOscuro ? "#4ade80" : "#16a34a");
+    const cVx = t.resaltar === "adyacente" ? colorResaltado : (esOscuro ? "#f87171" : "#dc2626");
+    const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#c084fc" : "#7c3aed");
 
     svgHtml += `
       <!-- Ejes X y Y -->
       <line x1="60" y1="240" x2="440" y2="240" stroke="#94a3b8" stroke-width="2"/>
       <polygon points="440,240 430,235 430,245" fill="#94a3b8"/>
-      <text x="445" y="244" font-family="sans-serif" font-size="13" fill="#64748b">X</text>
+      <text x="445" y="244" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
 
       <line x1="100" y1="270" x2="100" y2="35" stroke="#94a3b8" stroke-width="2"/>
       <polygon points="100,35 95,45 105,45" fill="#94a3b8"/>
-      <text x="95" y="25" font-family="sans-serif" font-size="13" fill="#64748b">Y</text>
+      <text x="95" y="25" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
 
       <!-- Componente Vx -->
       <line x1="100" y1="240" x2="350" y2="240" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
@@ -465,6 +505,7 @@ document.querySelectorAll(".btn-color").forEach((btn) => {
 // Fusionar el tablero SVG del profesor con el dibujo a mano del estudiante
 function exportarTableroCombinado() {
   return new Promise((resolve) => {
+    const esOscuro = document.body.classList.contains("tema-oscuro");
     const svgString = new XMLSerializer().serializeToString(svgTablero);
     const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(svgBlob);
@@ -475,7 +516,7 @@ function exportarTableroCombinado() {
       combinado.width = 500;
       combinado.height = 300;
       const cCtx = combinado.getContext("2d");
-      cCtx.fillStyle = "#ffffff";
+      cCtx.fillStyle = esOscuro ? "#0f172a" : "#ffffff";
       cCtx.fillRect(0, 0, 500, 300);
       cCtx.drawImage(img, 0, 0);
       cCtx.drawImage(canvasDibujo, 0, 0);
