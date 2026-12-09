@@ -2,7 +2,7 @@ const EJERCICIOS = [
   {
     titulo: "Rampa de acceso (Trigonometría)",
     enunciado: "Para construir una rampa de acceso en la institución, se instala una tabla de $4\\text{ m}$ de longitud formando un ángulo de $25^\\circ$ con el suelo horizontal. ¿Qué altura alcanza el extremo superior de la rampa?",
-    saludo: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los $4\\text{ m}$ y el ángulo de $25^\\circ$. Para empezar (Fase 1), ¿qué lado del triángulo representa la altura $h$ que buscamos y qué datos tenemos?",
+    saludo: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los $4\\text{ m}$ y el ángulo de $25^\\circ$. Para empezar, ¿qué lado del triángulo representa la altura $h$ que buscamos y qué datos tenemos?",
     saludoVoz: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los cuatro metros y el ángulo de veinticinco grados. Para empezar, ¿qué lado del triángulo representa la altura hache que buscamos y qué datos tenemos?",
     tableroInicial: {
       tipo_figura: "triangulo_rectangulo",
@@ -61,13 +61,6 @@ const EJERCICIOS = [
   }
 ];
 
-const NOMBRES_FASES = {
-  1: "Fase 1: Comprender",
-  2: "Fase 2: Planear",
-  3: "Fase 3: Ejecutar",
-  4: "Fase 4: Verificar"
-};
-
 let historial = [];
 let fotoCuadernoBase64 = null;
 let hayTrazosUsuario = false;
@@ -94,7 +87,6 @@ const inputFoto = document.getElementById("input-foto");
 const previewAdjunto = document.getElementById("preview-adjunto");
 const imgPreview = document.getElementById("img-preview");
 const btnQuitarFoto = document.getElementById("btn-quitar-foto");
-const badgePolya = document.getElementById("badge-polya");
 const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
@@ -115,7 +107,7 @@ function poblarVocesEspanol() {
   const vozGuardada = localStorage.getItem("elprofe_voz_preferida");
   selectorVoz.innerHTML = "";
 
-  vocesDisponibles.forEach((voz, idx) => {
+  vocesDisponibles.forEach((voz) => {
     const opt = document.createElement("option");
     opt.value = voz.name;
     const nombreLimpio = voz.name
@@ -127,7 +119,6 @@ function poblarVocesEspanol() {
     selectorVoz.appendChild(opt);
   });
 
-  // Priorizar voz guardada, o una voz masculina/natural en español por defecto
   const encontrada =
     vocesDisponibles.find((v) => v.name === vozGuardada) ||
     vocesDisponibles.find((v) => /Gonzalo|Jorge|Alonso|Raúl|Pablo|Álvaro/i.test(v.name)) ||
@@ -417,7 +408,6 @@ function cargarEjercicio(indice) {
   enunciadoEl.textContent = ej.enunciado;
   renderizarMatematica(enunciadoEl);
   dibujarTablero(ej.tableroInicial);
-  badgePolya.textContent = NOMBRES_FASES[1];
 
   agregarMensajeChat("tutor", ej.saludo, null, ej.saludoVoz);
   historial.push({ role: "model", text: ej.saludo });
@@ -573,7 +563,7 @@ async function enviarMensaje() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            codigoEstudiante: document.getElementById("codigo-estudiante").value || "anonimo",
+            codigoEstudiante: "anonimo",
             enunciado: EJERCICIOS[selectorEjercicio.value].enunciado,
             historial: historial.slice(-6),
             mensaje: textoUsuario,
@@ -607,7 +597,6 @@ async function enviarMensaje() {
     const tutor = data.respuesta;
     const textoVozFinal = tutor.texto_voz || tutor.mensaje_chat;
 
-    badgePolya.textContent = NOMBRES_FASES[tutor.fase_polya] || "Fase 1: Comprender";
     dibujarTablero(tutor.tablero);
     agregarMensajeChat("tutor", tutor.mensaje_chat, null, textoVozFinal);
     hablarTexto(textoVozFinal);
