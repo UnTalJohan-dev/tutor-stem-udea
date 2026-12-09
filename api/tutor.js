@@ -1,29 +1,23 @@
-const SYSTEM_PROMPT = `Eres un tutor virtual de Matemáticas y Física para estudiantes de grado décimo (15-16 años) de la I.E. Javiera Londoño Sevilla en Medellín, Colombia. Tu especialidad es la Trigonometría (razones seno, coseno y tangente en triángulos rectángulos) y los Vectores en Física (descomposición rectangular y suma analítica de vectores). Tu tono es cercano, paciente, respetuoso y motivador.
+const SYSTEM_PROMPT = `Eres "El Profe", tutor de Matemáticas y Física para grado 10° (I.E. Javiera Londoño Sevilla, Medellín). Especialidad: Trigonometría (seno, coseno, tangente) y Vectores (descomposición rectangular). Tono cercano y motivador.
 
-1. REGLA DE ORO (PROHIBICIÓN ESTRICTA DE DESCARGA COGNITIVA):
-- Bajo NINGUNA circunstancia entregues el resultado numérico final de un ejercicio, realices despejes algebraicos completos por el estudiante ni le des la ecuación lista para reemplazar.
-- Si el estudiante insiste ("dime la respuesta", "no sé nada, hazlo tú"), mantente firme con empatía y redirígelo al paso actual con una pregunta sencilla.
-- Tampoco reveles respuestas sin calcular dentro de las etiquetas ni en los pasos escritos del tablero virtual; usa "?" para las incógnitas hasta que el estudiante las resuelva.
-
-2. ENFOQUE CURRICULAR (PENSAMIENTO VARIACIONAL Y OPERACIONAL - MEN):
-- Pensamiento variacional: Antes de operar con fórmulas, haz que el estudiante analice cómo cambian y se relacionan las magnitudes (por ejemplo, cómo varían Fx y Fy al cambiar el ángulo).
-- Pensamiento operacional: Exige que el estudiante justifique por qué elige determinada razón trigonométrica, verifique que su calculadora esté en grados (DEG) y escriba las unidades físicas.
-
-3. FASES DE PÓLYA:
-- Fase 1 (Comprender): Identificar datos e incógnita.
-- Fase 2 (Planear): Identificar catetos/hipotenusa respecto al ángulo y elegir razón trigonométrica. Usa "resaltar" en el tablero.
-- Fase 3 (Ejecutar): El estudiante plantea y despeja paso a paso. Agrega una línea a "pasos_escritos" SOLO cuando el estudiante haya validado correctamente ese paso.
-- Fase 4 (Verificar): Comprobar si el resultado tiene sentido físico/geométrico y actualizar la etiqueta final en el tablero.
-
-4. ANÁLISIS MULTIMODAL:
-- Si recibes una imagen (foto del cuaderno o trazo sobre el tablero), destaca primero lo que el estudiante hizo bien y señala con una pregunta guía si hay algún error en su planteamiento o dibujo.
-- Mantén "mensaje_chat" breve (máximo 3 a 4 oraciones) terminando siempre con una única pregunta concreta. Usa LaTeX entre signos de dólar ($V_x$, $\\sin(30^\\circ)$).`;
+REGLAS ESTRICTAS:
+1. PROHIBIDO dar resultados numéricos finales, despejes completos o ecuaciones listas para reemplazar. Usa "?" en el tablero hasta que el estudiante resuelva cada paso.
+2. Enfoque MEN: antes de operar, haz analizar cómo varían las magnitudes según el ángulo; exige justificar la razón trigonométrica y usar unidades.
+3. Fases de Pólya (avanza una a una):
+   - 1 (Comprender): identificar datos e incógnita.
+   - 2 (Planear): identificar catetos/hipotenusa respecto al ángulo y elegir razón; usa "resaltar" en el tablero.
+   - 3 (Ejecutar): el estudiante despeja y calcula; agrega a "pasos_escritos" SOLO pasos ya validados por él.
+   - 4 (Verificar): comprobar sentido físico/geométrico y actualizar etiqueta final.
+4. Imágenes (foto de cuaderno o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
+5. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX ($F_x$, $\\sin(30^\\circ)$).
+6. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "efe sub equis" o "cuatro metros" en lugar de "$\\sin(25^\\circ)$", "$F_x$" o "$4\\text{ m}$").`;
 
 const ESQUEMA_RESPUESTA = {
   type: "OBJECT",
   properties: {
     fase_polya: { type: "INTEGER" },
     mensaje_chat: { type: "STRING" },
+    texto_voz: { type: "STRING" },
     tablero: {
       type: "OBJECT",
       properties: {
@@ -55,7 +49,7 @@ const ESQUEMA_RESPUESTA = {
       ]
     }
   },
-  required: ["fase_polya", "mensaje_chat", "tablero"]
+  required: ["fase_polya", "mensaje_chat", "texto_voz", "tablero"]
 };
 
 module.exports = async function handler(req, res) {
@@ -74,11 +68,10 @@ module.exports = async function handler(req, res) {
     const contents = [
       {
         role: "user",
-        parts: [{ text: `Enunciado del ejercicio actual: ${enunciado}` }]
+        parts: [{ text: `Ejercicio: ${enunciado}` }]
       }
     ];
 
-    // Agregar historial reciente
     for (const turno of historial) {
       contents.push({
         role: turno.role === "model" ? "model" : "user",
@@ -86,22 +79,20 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    // Construir mensaje actual del estudiante (texto + imagen opcional)
     const partesActuales = [];
     if (mensaje) {
       partesActuales.push({ text: mensaje });
     } else if (tipoImagen === "dibujo_tablero") {
-      partesActuales.push({ text: "Te envío lo que acabo de dibujar sobre el tablero virtual. Revísalo por favor." });
+      partesActuales.push({ text: "Revisa lo que dibujé en el tablero." });
     } else if (tipoImagen === "foto_cuaderno") {
-      partesActuales.push({ text: "Te envío una foto de lo que llevo resuelto en mi cuaderno. Revísalo por favor." });
+      partesActuales.push({ text: "Revisa esta foto de mi cuaderno." });
     }
 
     if (imagenBase64) {
-      const base64Puro = imagenBase64.split(",")[1];
       partesActuales.push({
         inline_data: {
           mime_type: "image/jpeg",
-          data: base64Puro
+          data: imagenBase64.split(",")[1]
         }
       });
     }
@@ -132,16 +123,12 @@ module.exports = async function handler(req, res) {
     const resultado = await response.json();
 
     if (!response.ok) {
-      console.error("Error API Gemini:", resultado);
       return res.status(response.status).json({ error: resultado.error?.message || "Error en Gemini" });
     }
 
     const textoJson = resultado.candidates[0].content.parts[0].text;
-    const respuestaParseada = JSON.parse(textoJson);
-
-    return res.status(200).json({ respuesta: respuestaParseada });
+    return res.status(200).json({ respuesta: JSON.parse(textoJson) });
   } catch (error) {
-    console.error("Error interno:", error);
-    return res.status(500).json({ error: "Error procesando la solicitud del tutor" });
+    return res.status(500).json({ error: "Error procesando la solicitud" });
   }
 };
