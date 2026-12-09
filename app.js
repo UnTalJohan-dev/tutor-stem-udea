@@ -75,6 +75,7 @@ let dibujando = false;
 let colorLapiz = "#e11d48";
 let vozActiva = true;
 let vozSeleccionada = null;
+let grabandoVoz = false;
 
 // Elementos del DOM
 const selectorEjercicio = document.getElementById("selector-ejercicio");
@@ -87,6 +88,7 @@ const historialChat = document.getElementById("historial-chat");
 const inputMensaje = document.getElementById("input-mensaje");
 const btnEnviar = document.getElementById("btn-enviar");
 const btnFoto = document.getElementById("btn-foto");
+const btnMicrofono = document.getElementById("btn-microfono");
 const inputFoto = document.getElementById("input-foto");
 const previewAdjunto = document.getElementById("preview-adjunto");
 const imgPreview = document.getElementById("img-preview");
@@ -95,7 +97,7 @@ const badgePolya = document.getElementById("badge-polya");
 const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
 
-// --- LÓGICA DE VOZ (WEB SPEECH API) ---
+// --- LÓGICA DE SALIDA DE VOZ (EL PROFE HABLA) ---
 function cargarMejorVozEspanol() {
   if (!("speechSynthesis" in window)) return;
   const voces = window.speechSynthesis.getVoices();
@@ -138,6 +140,57 @@ btnVoz.addEventListener("click", () => {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 });
+
+// --- LÓGICA DE MICRÓFONO (ESTUDIANTE DICTA RESPUESTA) ---
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let reconocimiento = null;
+
+if (SpeechRecognition) {
+  reconocimiento = new SpeechRecognition();
+  reconocimiento.lang = "es-CO";
+  reconocimiento.interimResults = false;
+  reconocimiento.maxAlternatives = 1;
+
+  reconocimiento.onstart = () => {
+    grabandoVoz = true;
+    btnMicrofono.textContent = "🔴";
+    btnMicrofono.style.background = "#fee2e2";
+    btnMicrofono.title = "Detener grabación";
+    inputMensaje.placeholder = "Escuchando... habla ahora";
+  };
+
+  reconocimiento.onresult = (event) => {
+    const transcripcion = event.results[0][0].transcript;
+    const actual = inputMensaje.value.trim();
+    inputMensaje.value = actual ? `${actual} ${transcripcion}` : transcripcion;
+    inputMensaje.focus();
+  };
+
+  reconocimiento.onerror = (event) => {
+    if (event.error === "not-allowed") {
+      alert("Permite el acceso al micrófono en la barra del navegador para poder dictar tu respuesta.");
+    }
+  };
+
+  reconocimiento.onend = () => {
+    grabandoVoz = false;
+    btnMicrofono.textContent = "🎙️";
+    btnMicrofono.style.background = "";
+    btnMicrofono.title = "Dictar respuesta con el micrófono";
+    inputMensaje.placeholder = "Escribe tu respuesta, dicta con 🎙️, dibuja en el tablero o sube foto...";
+  };
+
+  btnMicrofono.addEventListener("click", () => {
+    if (grabandoVoz) {
+      reconocimiento.stop();
+    } else {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      reconocimiento.start();
+    }
+  });
+} else {
+  btnMicrofono.style.display = "none";
+}
 
 function renderizarMatematica(elemento) {
   if (window.renderMathInElement) {
@@ -274,6 +327,7 @@ function cargarEjercicio(indice) {
   limpiarCanvasUsuario();
   quitarFoto();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
   enunciadoEl.textContent = ej.enunciado;
   renderizarMatematica(enunciadoEl);
@@ -398,6 +452,7 @@ async function enviarMensaje() {
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
 
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
   let imagenAEnviar = null;
   let tipoImagen = null;
