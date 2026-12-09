@@ -108,7 +108,7 @@ module.exports = async function handler(req, res) {
     contents.push({ role: "user", parts: partesActuales });
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -143,14 +143,25 @@ module.exports = async function handler(req, res) {
 
     if (supabaseUrl && supabaseKey) {
       try {
-        await fetch(`${supabaseUrl}/rest/v1/interacciones`, {
+        const baseUrl = supabaseUrl
+          .trim()
+          .replace(/\/rest\/v1\/?$/, "")
+          .replace(/\/$/, "");
+        const keyLimpia = supabaseKey.trim();
+
+        const headersSupabase = {
+          "Content-Type": "application/json",
+          "apikey": keyLimpia,
+          "Prefer": "return=minimal"
+        };
+
+        if (keyLimpia.startsWith("eyJ")) {
+          headersSupabase["Authorization"] = `Bearer ${keyLimpia}`;
+        }
+
+        const sbRes = await fetch(`${baseUrl}/rest/v1/interacciones`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": supabaseKey,
-            "Authorization": `Bearer ${supabaseKey}`,
-            "Prefer": "return=minimal"
-          },
+          headers: headersSupabase,
           body: JSON.stringify({
             sesion_id: codigoEstudiante || "anonimo",
             ejercicio: tituloEjercicio || enunciado,
@@ -161,8 +172,12 @@ module.exports = async function handler(req, res) {
             pasos_validados: respuestaTutor.tablero?.pasos_escritos || []
           })
         });
+
+        if (!sbRes.ok) {
+          console.error("Supabase rechazó el registro:", sbRes.status, await sbRes.text());
+        }
       } catch (dbError) {
-        console.error("Error guardando en Supabase:", dbError);
+        console.error("Error de red con Supabase:", dbError);
       }
     }
 
