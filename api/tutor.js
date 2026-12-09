@@ -63,7 +63,15 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { enunciado, historial = [], mensaje, imagenBase64, tipoImagen } = req.body;
+    const {
+      codigoEstudiante,
+      tituloEjercicio,
+      enunciado,
+      historial = [],
+      mensaje,
+      imagenBase64,
+      tipoImagen
+    } = req.body;
 
     const contents = [
       {
@@ -127,7 +135,38 @@ module.exports = async function handler(req, res) {
     }
 
     const textoJson = resultado.candidates[0].content.parts[0].text;
-    return res.status(200).json({ respuesta: JSON.parse(textoJson) });
+    const respuestaTutor = JSON.parse(textoJson);
+
+    // Guardar registro anónimo en Supabase para análisis de tesis
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      try {
+        await fetch(`${supabaseUrl}/rest/v1/interacciones`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Prefer": "return=minimal"
+          },
+          body: JSON.stringify({
+            sesion_id: codigoEstudiante || "anonimo",
+            ejercicio: tituloEjercicio || enunciado,
+            mensaje_estudiante: mensaje || `[${tipoImagen || "adjunto"}]`,
+            tipo_entrada: tipoImagen || "texto",
+            respuesta_tutor: respuestaTutor.mensaje_chat,
+            fase_polya: respuestaTutor.fase_polya,
+            pasos_validados: respuestaTutor.tablero?.pasos_escritos || []
+          })
+        });
+      } catch (dbError) {
+        console.error("Error guardando en Supabase:", dbError);
+      }
+    }
+
+    return res.status(200).json({ respuesta: respuestaTutor });
   } catch (error) {
     return res.status(500).json({ error: "Error procesando la solicitud" });
   }
