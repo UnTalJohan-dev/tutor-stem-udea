@@ -72,6 +72,16 @@ let vozSeleccionada = null;
 let grabandoVoz = false;
 let tableroActual = null;
 
+// Identificador anónimo único por sesión de estudiante para Supabase
+function obtenerIdSesion() {
+  let id = sessionStorage.getItem("elprofe_sesion_id");
+  if (!id) {
+    id = "est-" + Math.floor(1000 + Math.random() * 9000);
+    sessionStorage.setItem("elprofe_sesion_id", id);
+  }
+  return id;
+}
+
 // Elementos del DOM
 const selectorEjercicio = document.getElementById("selector-ejercicio");
 const enunciadoEl = document.getElementById("enunciado-problema");
@@ -584,8 +594,9 @@ async function enviarMensaje() {
   const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
+  const ejActual = EJERCICIOS[selectorEjercicio.value];
   if (selectorEjercicio.value === "3" && historial.length === 1 && textoUsuario) {
-    EJERCICIOS[3].enunciado = textoUsuario;
+    ejActual.enunciado = textoUsuario;
     enunciadoEl.textContent = textoUsuario;
     renderizarMatematica(enunciadoEl);
   }
@@ -604,8 +615,9 @@ async function enviarMensaje() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            codigoEstudiante: "anonimo",
-            enunciado: EJERCICIOS[selectorEjercicio.value].enunciado,
+            codigoEstudiante: obtenerIdSesion(),
+            tituloEjercicio: ejActual.titulo,
+            enunciado: ejActual.enunciado,
             historial: historial.slice(-6),
             mensaje: textoUsuario,
             imagenBase64: imagenAEnviar,
