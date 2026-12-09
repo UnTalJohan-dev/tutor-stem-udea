@@ -63,7 +63,7 @@
       </div>
     </section>
 
-    <!-- PANEL DERECHO: CHAT SOCRÁTICO + CÁMARA -->
+    <!-- PANEL DERECHO: CHAT SOCRÁTICO + CÁMARA + MICRÓFONO -->
     <section class="panel-chat">
       <div id="historial-chat" class="historial-chat"></div>
 
@@ -75,8 +75,9 @@
 
       <div class="barra-entrada">
         <input type="file" id="input-foto" accept="image/*" capture="environment" class="oculto" />
-        <button id="btn-foto" class="btn-icono" title="Tomar foto o subir imagen del cuaderno">📷</button>
-        <textarea id="input-mensaje" rows="2" placeholder="Escribe tu respuesta, dibuja en el tablero o sube foto de tu cuaderno..."></textarea>
+        <button id="btn-foto" type="button" class="btn-icono" title="Tomar foto o subir imagen del cuaderno">📷</button>
+        <button id="btn-microfono" type="button" class="btn-icono" title="Dictar respuesta con el micrófono">🎙️</button>
+        <textarea id="input-mensaje" rows="2" placeholder="Escribe tu respuesta, dicta con 🎙️, dibuja en el tablero o sube foto..."></textarea>
         <button id="btn-enviar" class="btn-enviar">Enviar</button>
       </div>
     </section>
