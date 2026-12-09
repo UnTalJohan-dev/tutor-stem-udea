@@ -11,6 +11,66 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <style>
+    /* Estilos para el modo oscuro */
+    body.tema-oscuro {
+      background-color: #0b1120 !important;
+      color: #e2e8f0 !important;
+    }
+    body.tema-oscuro .barra-superior {
+      background-color: #0f172a !important;
+      border-bottom: 1px solid #1e293b !important;
+    }
+    body.tema-oscuro .panel-tablero,
+    body.tema-oscuro .panel-chat {
+      background-color: #111827 !important;
+      border-color: #1f2937 !important;
+      box-shadow: none !important;
+    }
+    body.tema-oscuro .caja-enunciado,
+    body.tema-oscuro .pizarra-ecuaciones,
+    body.tema-oscuro .herramientas-lapiz,
+    body.tema-oscuro .preview-adjunto {
+      background-color: #1e293b !important;
+      border-color: #334155 !important;
+      color: #f1f5f9 !important;
+    }
+    body.tema-oscuro .pizarra-ecuaciones h3 {
+      color: #93c5fd !important;
+    }
+    body.tema-oscuro .paso-vacio {
+      color: #94a3b8 !important;
+    }
+    body.tema-oscuro .btn-secundario,
+    body.tema-oscuro .btn-icono {
+      background-color: #334155 !important;
+      color: #f1f5f9 !important;
+      border-color: #475569 !important;
+    }
+    body.tema-oscuro .contenedor-lienzo {
+      background-color: #0f172a !important;
+      border-color: #334155 !important;
+    }
+    body.tema-oscuro .historial-chat {
+      background-color: #0f172a !important;
+    }
+    body.tema-oscuro .mensaje.tutor {
+      background-color: #1e293b !important;
+      color: #f1f5f9 !important;
+      border: 1px solid #334155 !important;
+    }
+    body.tema-oscuro .barra-entrada {
+      background-color: #111827 !important;
+      border-top-color: #1f2937 !important;
+    }
+    body.tema-oscuro #input-mensaje,
+    body.tema-oscuro #selector-ejercicio,
+    body.tema-oscuro #selector-voz {
+      background-color: #1e293b !important;
+      color: #f1f5f9 !important;
+      border-color: #334155 !important;
+    }
+  </style>
 </head>
 <body>
   <header class="barra-superior">
@@ -32,6 +92,7 @@
       <select id="selector-voz" title="Elegir voz del tutor" style="max-width: 195px; padding: 6px 8px; border-radius: 8px; font-size: 0.82rem; cursor: pointer;">
         <option value="">Cargando voces...</option>
       </select>
+      <button id="btn-tema" type="button" style="background: #334155; color: #ffffff; border: 1px solid #475569; padding: 7px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;" title="Cambiar entre tema oscuro y claro">🌙 Oscuro</button>
     </div>
   </header>
 
