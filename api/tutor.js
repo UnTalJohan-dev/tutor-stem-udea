@@ -8,9 +8,10 @@ REGLAS ESTRICTAS:
    - 2 (Planear): identificar catetos/hipotenusa respecto al ángulo y elegir razón; usa "resaltar" en el tablero.
    - 3 (Ejecutar): el estudiante despeja y calcula; agrega a "pasos_escritos" SOLO pasos ya validados por él.
    - 4 (Verificar): comprobar sentido físico/geométrico y actualizar etiqueta final.
-4. Imágenes (foto de cuaderno o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
-5. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX con doble barra invertida (ej. $F_x$, $\\sin(30^\\circ)$, $90^\\circ$; NUNCA uses \\text{o} para grados).
-6. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "noventa grados" o "efe sub equis" en lugar de "$\\sin(25^\\circ)$", "$90^\\circ$" o "$F_x$").`;
+4. Tablero estable: mantén siempre el ángulo y los datos del enunciado actual en el tablero (no los borres ni los cambies por letras genéricas a, b, c si el estudiante hace una pregunta conceptual).
+5. Imágenes (foto de cuaderno o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
+6. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX con doble barra invertida (ej. $F_x$, $\\sin(30^\\circ)$, $90^\\circ$; NUNCA uses \\text{o} para grados).
+7. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "noventa grados" o "efe sub equis" en lugar de "$\\sin(25^\\circ)$", "$90^\\circ$" o "$F_x$").`;
 
 const ESQUEMA_RESPUESTA = {
   type: "OBJECT",
@@ -140,8 +141,11 @@ module.exports = async function handler(req, res) {
     // Guardar registro anónimo en Supabase para análisis de tesis
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_KEY;
+    let supabaseEstado = "ok";
 
-    if (supabaseUrl && supabaseKey) {
+    if (!supabaseUrl || !supabaseKey) {
+      supabaseEstado = "Faltan variables SUPABASE_URL o SUPABASE_KEY en Vercel";
+    } else {
       try {
         const baseUrl = supabaseUrl
           .trim()
@@ -174,14 +178,15 @@ module.exports = async function handler(req, res) {
         });
 
         if (!sbRes.ok) {
-          console.error("Supabase rechazó el registro:", sbRes.status, await sbRes.text());
+          const detalle = await sbRes.text();
+          supabaseEstado = `Error ${sbRes.status}: ${detalle}`;
         }
       } catch (dbError) {
-        console.error("Error de red con Supabase:", dbError);
+        supabaseEstado = `Error de red: ${dbError.message}`;
       }
     }
 
-    return res.status(200).json({ respuesta: respuestaTutor });
+    return res.status(200).json({ respuesta: respuestaTutor, supabaseEstado });
   } catch (error) {
     return res.status(500).json({ error: "Error procesando la solicitud" });
   }
