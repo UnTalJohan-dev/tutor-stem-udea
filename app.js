@@ -3,7 +3,6 @@ const EJERCICIOS = [
     titulo: "Rampa de acceso (Trigonometría)",
     enunciado: "Para construir una rampa de acceso en la institución, se instala una tabla de $4\\text{ m}$ de longitud formando un ángulo de $25^\\circ$ con el suelo horizontal. ¿Qué altura alcanza el extremo superior de la rampa?",
     saludo: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los $4\\text{ m}$ y el ángulo de $25^\\circ$. Para empezar, ¿qué lado del triángulo representa la altura $h$ que buscamos y qué datos tenemos?",
-    saludoVoz: "¡Hola! Vamos a analizar esta rampa juntos. Ya dibujé el triángulo rectángulo en el tablero con los cuatro metros y el ángulo de veinticinco grados. Para empezar, ¿qué lado del triángulo representa la altura hache que buscamos y qué datos tenemos?",
     tableroInicial: {
       tipo_figura: "triangulo_rectangulo",
       angulo: 25,
@@ -18,7 +17,6 @@ const EJERCICIOS = [
     titulo: "Fuerza inclinada (Vectores)",
     enunciado: "Un estudiante hala una caja con una cuerda aplicando una fuerza de $20\\text{ N}$ con un ángulo de $30^\\circ$ respecto al suelo horizontal. Determina el valor de las componentes horizontal ($F_x$) y vertical ($F_y$) de esa fuerza.",
     saludo: "¡Hola! Ya ubiqué el vector de fuerza de $20\\text{ N}$ a $30^\\circ$ en el plano del tablero. Antes de usar cualquier fórmula, observando esa inclinación de $30^\\circ$, ¿cuál de las dos componentes ($F_x$ o $F_y$) crees que tendrá mayor valor y por qué?",
-    saludoVoz: "¡Hola! Ya ubiqué el vector de fuerza de veinte newtons a treinta grados en el plano del tablero. Antes de usar cualquier fórmula, observando esa inclinación de treinta grados, ¿cuál de las dos componentes, efe equis o efe ye, crees que tendrá mayor valor y por qué?",
     tableroInicial: {
       tipo_figura: "plano_vectorial",
       angulo: 30,
@@ -33,7 +31,6 @@ const EJERCICIOS = [
     titulo: "Sombra de un poste (Trigonometría)",
     enunciado: "Un poste vertical proyecta una sombra horizontal de $6.5\\text{ m}$ cuando los rayos del sol forman un ángulo de $50^\\circ$ con el suelo. ¿Cuál es la altura del poste?",
     saludo: "¡Hola! Observa el esquema en el tablero: tenemos la sombra en el suelo de $6.5\\text{ m}$ y el ángulo de $50^\\circ$. ¿Qué lados del triángulo rectángulo relacionan el dato que conocemos con la altura $h$ que queremos hallar?",
-    saludoVoz: "¡Hola! Observa el esquema en el tablero: tenemos la sombra en el suelo de seis punto cinco metros y el ángulo de cincuenta grados. ¿Qué lados del triángulo rectángulo relacionan el dato que conocemos con la altura hache que queremos hallar?",
     tableroInicial: {
       tipo_figura: "triangulo_rectangulo",
       angulo: 50,
@@ -48,7 +45,6 @@ const EJERCICIOS = [
     titulo: "Ejercicio libre",
     enunciado: "Escribe el enunciado de tu ejercicio de trigonometría o vectores, o tómale una foto a tu cuaderno con el botón 📷.",
     saludo: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
-    saludoVoz: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
     tableroInicial: {
       tipo_figura: "ninguna",
       angulo: 0,
@@ -102,7 +98,7 @@ const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
 const btnTema = document.getElementById("btn-tema");
 
-// --- LÓGICA DE ACCESO SIMPLE (GRADO Y NOMBRE) ---
+// --- LÓGICA DE ACCESO SIMPLE (GRUPO Y NOMBRE) ---
 function formatearNombre(texto) {
   return texto
     .trim()
@@ -187,7 +183,7 @@ if (btnTema) {
   });
 }
 
-// --- LÓGICA DE SALIDA DE VOZ Y SELECTOR ---
+// --- LÓGICA DE SALIDA DE VOZ Y CONVERSIÓN LATEX -> LECTURA NATURAL ---
 function poblarVocesEspanol() {
   if (!("speechSynthesis" in window)) {
     if (selectorVoz) selectorVoz.style.display = "none";
@@ -247,15 +243,34 @@ if (selectorVoz) {
   });
 }
 
+function prepararTextoParaVoz(texto) {
+  if (!texto) return "";
+  return limpiarLatexCorrupto(texto)
+    .replace(/\\sin/g, "seno")
+    .replace(/\\cos/g, "coseno")
+    .replace(/\\tan/g, "tangente")
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1 sobre $2")
+    .replace(/\\sqrt\{([^}]+)\}/g, "raíz de $1")
+    .replace(/\\cdot|\\times/g, " por ")
+    .replace(/\\theta/g, "teta")
+    .replace(/\^\\circ|\^\{\\circ\}|°/g, " grados")
+    .replace(/F_x/g, "efe sub equis")
+    .replace(/F_y/g, "efe sub ye")
+    .replace(/\\text\{([^}]+)\}/g, "$1")
+    .replace(/[$\\{}^_]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function hablarTexto(texto, forzar = false) {
   if ((!vozActiva && !forzar) || !("speechSynthesis" in window) || !texto) return;
 
   window.speechSynthesis.cancel();
-  const limpio = texto.replace(/[*#_`$\\]/g, "");
+  const limpio = prepararTextoParaVoz(texto);
   const locucion = new SpeechSynthesisUtterance(limpio);
   locucion.lang = vozSeleccionada ? vozSeleccionada.lang : "es-CO";
   if (vozSeleccionada) locucion.voice = vozSeleccionada;
-  locucion.rate = 1.02;
+  locucion.rate = 1.03;
   locucion.pitch = 1.0;
 
   window.speechSynthesis.speak(locucion);
@@ -376,21 +391,22 @@ function renderizarMatematica(elemento) {
   }
 }
 
-function agregarMensajeChat(rol, texto, imagenUrl = null, textoParaVoz = null) {
+function agregarMensajeChat(rol, texto, imagenUrl = null) {
   const div = document.createElement("div");
   div.className = `mensaje ${rol}`;
 
+  const textoLimpio = rol === "tutor" ? limpiarLatexCorrupto(texto) : texto;
   const spanTexto = document.createElement("span");
-  spanTexto.textContent = rol === "tutor" ? limpiarLatexCorrupto(texto) : texto;
+  spanTexto.textContent = textoLimpio;
   div.appendChild(spanTexto);
 
-  if (rol === "tutor" && textoParaVoz && "speechSynthesis" in window) {
+  if (rol === "tutor" && "speechSynthesis" in window) {
     const btnEscuchar = document.createElement("button");
     btnEscuchar.type = "button";
     btnEscuchar.textContent = " 🔈";
     btnEscuchar.title = "Escuchar este mensaje";
     btnEscuchar.style.cssText = "background: none; border: none; cursor: pointer; font-size: 1rem; margin-left: 6px; vertical-align: middle;";
-    btnEscuchar.addEventListener("click", () => hablarTexto(textoParaVoz, true));
+    btnEscuchar.addEventListener("click", () => hablarTexto(textoLimpio, true));
     div.appendChild(btnEscuchar);
   }
 
@@ -509,7 +525,7 @@ async function cargarEjercicio(indice) {
   renderizarMatematica(enunciadoEl);
   dibujarTablero(ej.tableroInicial);
 
-  agregarMensajeChat("tutor", ej.saludo, null, ej.saludoVoz);
+  agregarMensajeChat("tutor", ej.saludo);
   historial.push({ role: "model", text: ej.saludo });
 
   // Consultar si el estudiante ya tiene conversación guardada para este ejercicio
@@ -535,7 +551,7 @@ async function cargarEjercicio(indice) {
         let ultimosPasos = [];
         data.mensajes.forEach((fila) => {
           agregarMensajeChat("estudiante", fila.mensaje_estudiante);
-          agregarMensajeChat("tutor", fila.respuesta_tutor, null, fila.respuesta_tutor);
+          agregarMensajeChat("tutor", fila.respuesta_tutor);
           historial.push({ role: "user", text: fila.mensaje_estudiante });
           historial.push({ role: "model", text: fila.respuesta_tutor });
 
@@ -555,7 +571,7 @@ async function cargarEjercicio(indice) {
     }
   }
 
-  hablarTexto(ej.saludoVoz);
+  hablarTexto(ej.saludo);
 }
 
 // --- LÓGICA DEL LÁPIZ SOBRE EL TABLERO ---
@@ -728,11 +744,10 @@ async function enviarMensaje() {
     }
 
     const tutor = data.respuesta;
-    const textoVozFinal = tutor.texto_voz || tutor.mensaje_chat;
 
     dibujarTablero(tutor.tablero);
-    agregarMensajeChat("tutor", tutor.mensaje_chat, null, textoVozFinal);
-    hablarTexto(textoVozFinal);
+    agregarMensajeChat("tutor", tutor.mensaje_chat);
+    hablarTexto(tutor.mensaje_chat);
 
     historial.push({ role: "user", text: textoMostrado });
     historial.push({ role: "model", text: tutor.mensaje_chat });
