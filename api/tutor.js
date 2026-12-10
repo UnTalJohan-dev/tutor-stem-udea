@@ -141,11 +141,8 @@ module.exports = async function handler(req, res) {
     // Guardar registro anónimo en Supabase para análisis de tesis
     const supabaseUrl = process.env.SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_KEY;
-    let supabaseEstado = "ok";
 
-    if (!supabaseUrl || !supabaseKey) {
-      supabaseEstado = "Faltan variables SUPABASE_URL o SUPABASE_KEY en Vercel";
-    } else {
+    if (supabaseUrl && supabaseKey) {
       try {
         const baseUrl = supabaseUrl
           .trim()
@@ -156,14 +153,14 @@ module.exports = async function handler(req, res) {
         const headersSupabase = {
           "Content-Type": "application/json",
           "apikey": keyLimpia,
-          "Prefer": "return=representation"
+          "Prefer": "return=minimal"
         };
 
         if (keyLimpia.startsWith("eyJ")) {
           headersSupabase["Authorization"] = `Bearer ${keyLimpia}`;
         }
 
-        const sbRes = await fetch(`${baseUrl}/rest/v1/interacciones`, {
+        await fetch(`${baseUrl}/rest/v1/interacciones`, {
           method: "POST",
           headers: headersSupabase,
           body: JSON.stringify({
@@ -176,22 +173,12 @@ module.exports = async function handler(req, res) {
             pasos_validados: respuestaTutor.tablero?.pasos_escritos || []
           })
         });
-
-        const cuerpoSb = await sbRes.text();
-        if (!sbRes.ok) {
-          supabaseEstado = `Error ${sbRes.status} en ${baseUrl}: ${cuerpoSb}`;
-        } else {
-          const filas = JSON.parse(cuerpoSb || "[]");
-          if (!filas.length) {
-            supabaseEstado = `Respuesta vacía desde ${baseUrl}`;
-          }
-        }
       } catch (dbError) {
-        supabaseEstado = `Error de red: ${dbError.message}`;
+        console.error("Error guardando en Supabase:", dbError);
       }
     }
 
-    return res.status(200).json({ respuesta: respuestaTutor, supabaseEstado });
+    return res.status(200).json({ respuesta: respuestaTutor });
   } catch (error) {
     return res.status(500).json({ error: "Error procesando la solicitud" });
   }
