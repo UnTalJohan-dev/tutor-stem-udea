@@ -172,11 +172,44 @@ if (btnSalir) {
   });
 }
 
-// Precarga de imágenes del avatar para alternar sin parpadeo
-const imgAvatarCerrada = new Image();
-imgAvatarCerrada.src = "logo2.jpg";
-const imgAvatarAbierta = new Image();
-imgAvatarAbierta.src = "logo.jpg";
+// --- IMÁGENES DEL AVATAR (.png) Y PRECARGA ---
+let srcBocaCerrada = "logo2.png";
+let srcBocaAbierta = "logo.png";
+
+const precargaCerrada = new Image();
+precargaCerrada.src = srcBocaCerrada;
+const precargaAbierta = new Image();
+precargaAbierta.src = srcBocaAbierta;
+
+function resolverImagenAvatar(candidatos, asignarCallback) {
+  let idx = 0;
+  function probarSiguiente() {
+    if (idx >= candidatos.length) return;
+    const ruta = candidatos[idx++];
+    const tester = new Image();
+    tester.onload = () => asignarCallback(ruta);
+    tester.onerror = probarSiguiente;
+    tester.src = ruta;
+  }
+  probarSiguiente();
+}
+
+resolverImagenAvatar(
+  ["logo2.png", "logo2.PNG", "logo2.jpg", "logo.png"],
+  (rutaValida) => {
+    srcBocaCerrada = rutaValida;
+    document.querySelectorAll(".avatar-tutor:not(.hablando)").forEach((img) => {
+      img.src = srcBocaCerrada;
+    });
+  }
+);
+
+resolverImagenAvatar(
+  ["logo.png", "logo.PNG", "logo.jpg"],
+  (rutaValida) => {
+    srcBocaAbierta = rutaValida;
+  }
+);
 
 let intervaloHabla = null;
 let timeoutHabla = null;
@@ -192,7 +225,7 @@ function detenerAnimacionHabla() {
     timeoutHabla = null;
   }
   if (avatarHablandoActual) {
-    avatarHablandoActual.src = "logo2.jpg";
+    avatarHablandoActual.src = srcBocaCerrada;
     avatarHablandoActual.classList.remove("hablando");
     avatarHablandoActual = null;
   }
@@ -208,7 +241,7 @@ function iniciarAnimacionHabla(avatarEl, duracionMs = 0) {
 
   intervaloHabla = setInterval(() => {
     bocaAbierta = !bocaAbierta;
-    avatarEl.src = bocaAbierta ? "logo.jpg" : "logo2.jpg";
+    avatarEl.src = bocaAbierta ? srcBocaAbierta : srcBocaCerrada;
   }, 160);
 
   if (duracionMs > 0) {
@@ -519,7 +552,7 @@ function agregarMensajeChat(rol, texto, imagenUrl = null) {
     fila.className = "fila-mensaje-tutor";
 
     avatarEl = document.createElement("img");
-    avatarEl.src = "logo2.jpg";
+    avatarEl.src = srcBocaCerrada;
     avatarEl.alt = "El Profe";
     avatarEl.className = "avatar-tutor";
 
