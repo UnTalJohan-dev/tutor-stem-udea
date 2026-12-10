@@ -71,18 +71,17 @@ let vocesDisponibles = [];
 let vozSeleccionada = null;
 let grabandoVoz = false;
 let tableroActual = null;
-
-// Identificador anónimo único por sesión de estudiante para Supabase
-function obtenerIdSesion() {
-  let id = sessionStorage.getItem("elprofe_sesion_id");
-  if (!id) {
-    id = "est-" + Math.floor(1000 + Math.random() * 9000);
-    sessionStorage.setItem("elprofe_sesion_id", id);
-  }
-  return id;
-}
+let estudianteActual = null; // { grado, nombre, sesionId }
 
 // Elementos del DOM
+const pantallaLogin = document.getElementById("pantalla-login");
+const formLogin = document.getElementById("form-login");
+const loginGrado = document.getElementById("login-grado");
+const loginNombre = document.getElementById("login-nombre");
+const badgeEstudiante = document.getElementById("badge-estudiante");
+const textoEstudiante = document.getElementById("texto-estudiante");
+const btnSalir = document.getElementById("btn-salir");
+
 const selectorEjercicio = document.getElementById("selector-ejercicio");
 const enunciadoEl = document.getElementById("enunciado-problema");
 const svgTablero = document.getElementById("tablero-profesor");
@@ -102,6 +101,57 @@ const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
 const btnTema = document.getElementById("btn-tema");
+
+// --- LÓGICA DE ACCESO SIMPLE (GRADO Y NOMBRE) ---
+function formatearNombre(texto) {
+  return texto
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((p) => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function activarSesionEstudiante(grado, nombre) {
+  const nombreLimpio = formatearNombre(nombre);
+  const sesionId = `${grado} - ${nombreLimpio}`;
+  estudianteActual = { grado, nombre: nombreLimpio, sesionId };
+
+  sessionStorage.setItem("elprofe_estudiante", JSON.stringify(estudianteActual));
+  textoEstudiante.textContent = `👤 ${grado} · ${nombreLimpio}`;
+  badgeEstudiante.classList.remove("oculto");
+  pantallaLogin.classList.add("oculto");
+}
+
+if (formLogin) {
+  formLogin.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const grado = loginGrado.value;
+    const nombre = loginNombre.value.trim();
+    if (!grado || !nombre) return;
+
+    activarSesionEstudiante(grado, nombre);
+    cargarEjercicio(selectorEjercicio.value);
+  });
+}
+
+if (btnSalir) {
+  btnSalir.addEventListener("click", () => {
+    sessionStorage.removeItem("elprofe_estudiante");
+    estudianteActual = null;
+    historial = [];
+    historialChat.innerHTML = "";
+    limpiarCanvasUsuario();
+    quitarFoto();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (grabandoVoz && reconocimiento) reconocimiento.stop();
+
+    badgeEstudiante.classList.add("oculto");
+    loginNombre.value = "";
+    pantallaLogin.classList.remove("oculto");
+    loginNombre.focus();
+  });
+}
 
 // --- LÓGICA DE TEMA OSCURO / CLARO ---
 function aplicarTema(oscuro) {
@@ -356,7 +406,7 @@ function agregarMensajeChat(rol, texto, imagenUrl = null, textoParaVoz = null) {
 }
 
 function dibujarTablero(t) {
-  tableroActual = t;
+  tableroActual = JSON.parse(JSON.stringify(t));
   const esOscuro = document.body.classList.contains("tema-oscuro");
   const colorGrid = esOscuro ? "#1e293b" : "#f1f5f9";
   const colorNormal = esOscuro ? "#f1f5f9" : "#1e293b";
@@ -446,7 +496,7 @@ function dibujarTablero(t) {
   }
 }
 
-function cargarEjercicio(indice) {
+async function cargarEjercicio(indice) {
   const ej = EJERCICIOS[indice];
   historial = [];
   historialChat.innerHTML = "";
@@ -461,6 +511,50 @@ function cargarEjercicio(indice) {
 
   agregarMensajeChat("tutor", ej.saludo, null, ej.saludoVoz);
   historial.push({ role: "model", text: ej.saludo });
+
+  // Consultar si el estudiante ya tiene conversación guardada para este ejercicio
+  if (estudianteActual && estudianteActual.sesionId) {
+    try {
+      const res = await fetch("/api/tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          accion: "cargar_historial",
+          codigoEstudiante: estudianteActual.sesionId,
+          tituloEjercicio: ej.titulo
+        })
+      });
+
+      const data = await res.json();
+      if (data.mensajes && data.mensajes.length > 0) {
+        const aviso = document.createElement("div");
+        aviso.className = "aviso-historial";
+        aviso.textContent = `📌 Conversación anterior recuperada (${estudianteActual.grado} · ${estudianteActual.nombre})`;
+        historialChat.appendChild(aviso);
+
+        let ultimosPasos = [];
+        data.mensajes.forEach((fila) => {
+          agregarMensajeChat("estudiante", fila.mensaje_estudiante);
+          agregarMensajeChat("tutor", fila.respuesta_tutor, null, fila.respuesta_tutor);
+          historial.push({ role: "user", text: fila.mensaje_estudiante });
+          historial.push({ role: "model", text: fila.respuesta_tutor });
+
+          if (Array.isArray(fila.pasos_validados) && fila.pasos_validados.length > 0) {
+            ultimosPasos = fila.pasos_validados;
+          }
+        });
+
+        if (ultimosPasos.length > 0 && tableroActual) {
+          tableroActual.pasos_escritos = ultimosPasos;
+          dibujarTablero(tableroActual);
+        }
+        return;
+      }
+    } catch (e) {
+      console.error("No se pudo recuperar historial previo:", e);
+    }
+  }
+
   hablarTexto(ej.saludoVoz);
 }
 
@@ -575,6 +669,10 @@ btnQuitarFoto.addEventListener("click", quitarFoto);
 // --- ENVÍO AL BACKEND ---
 async function enviarMensaje() {
   if (btnEnviar.disabled) return;
+  if (!estudianteActual) {
+    pantallaLogin.classList.remove("oculto");
+    return;
+  }
 
   const textoUsuario = inputMensaje.value.trim();
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
@@ -612,7 +710,7 @@ async function enviarMensaje() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        codigoEstudiante: obtenerIdSesion(),
+        codigoEstudiante: estudianteActual.sesionId,
         tituloEjercicio: ejActual.titulo,
         enunciado: ejActual.enunciado,
         historial: historial.slice(-6),
@@ -635,10 +733,6 @@ async function enviarMensaje() {
     dibujarTablero(tutor.tablero);
     agregarMensajeChat("tutor", tutor.mensaje_chat, null, textoVozFinal);
     hablarTexto(textoVozFinal);
-
-    if (data.supabaseEstado && data.supabaseEstado !== "ok") {
-      agregarMensajeChat("tutor", `⚠️ Aviso Supabase: ${data.supabaseEstado}`);
-    }
 
     historial.push({ role: "user", text: textoMostrado });
     historial.push({ role: "model", text: tutor.mensaje_chat });
@@ -664,4 +758,17 @@ inputMensaje.addEventListener("keydown", (e) => {
 
 selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(e.target.value));
 
-window.addEventListener("DOMContentLoaded", () => cargarEjercicio(0));
+window.addEventListener("DOMContentLoaded", () => {
+  const guardado = sessionStorage.getItem("elprofe_estudiante");
+  if (guardado) {
+    try {
+      const datos = JSON.parse(guardado);
+      if (datos.grado && datos.nombre) {
+        activarSesionEstudiante(datos.grado, datos.nombre);
+        cargarEjercicio(0);
+        return;
+      }
+    } catch (e) {}
+  }
+  pantallaLogin.classList.remove("oculto");
+});
