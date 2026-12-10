@@ -502,6 +502,19 @@ function limpiarLatexCorrupto(texto) {
     .replace(/\x08(eta|egin|ar)/g, "\\b$1");
 }
 
+// Limpia cualquier comando LaTeX de las etiquetas del tablero SVG (SVG no usa KaTeX)
+function limpiarEtiquetaTablero(valor) {
+  if (valor === null || valor === undefined) return "";
+  return limpiarLatexCorrupto(String(valor))
+    .replace(/\$/g, "")
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\^\s*\{\\circ\}|\^\\circ|\\circ/g, "°")
+    .replace(/\\(sin|cos|tan)/g, "$1")
+    .replace(/[{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 // Asegura que los pasos de la pizarra tengan delimitadores $ para que KaTeX los renderice
 function formatearPasoMatematico(paso) {
   const texto = limpiarLatexCorrupto(paso).replace(/\bAngulo\b/g, "Ángulo");
@@ -597,6 +610,13 @@ function dibujarTablero(t) {
   const colorAngRecto = esOscuro ? "#94a3b8" : "#64748b";
   const colorResaltado = "#f59e0b";
 
+  const etiqHip = limpiarEtiquetaTablero(t.etiqueta_hipotenusa_o_magnitud);
+  const etiqOpu = limpiarEtiquetaTablero(t.etiqueta_opuesto_o_vy);
+  const etiqAdy = limpiarEtiquetaTablero(t.etiqueta_adyacente_o_vx);
+  const anguloLimpio = t.angulo
+    ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
+    : "θ";
+
   let svgHtml = `<defs>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
       <path d="M 25 0 L 0 0 0 25" fill="none" stroke="${colorGrid}" stroke-width="1"/>
@@ -621,11 +641,11 @@ function dibujarTablero(t) {
       <polyline points="372,245 372,227 390,227" fill="none" stroke="${colorAngRecto}" stroke-width="2"/>
       <!-- Arco del ángulo -->
       <path d="M 145 245 A 55 55 0 0 0 137 218" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="155" y="233" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${t.angulo ? t.angulo + "°" : "θ"}</text>
-      <!-- Etiquetas -->
-      <text x="215" y="142" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${t.etiqueta_hipotenusa_o_magnitud || ""}</text>
-      <text x="402" y="165" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${t.etiqueta_opuesto_o_vy || ""}</text>
-      <text x="220" y="270" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${t.etiqueta_adyacente_o_vx || ""}</text>
+      <text x="155" y="233" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      <!-- Etiquetas limpias sin cruzar líneas -->
+      <text x="226" y="148" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${etiqHip}</text>
+      <text x="404" y="165" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${etiqOpu}</text>
+      <text x="240" y="270" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${etiqAdy}</text>
     `;
   } else if (t.tipo_figura === "plano_vectorial") {
     const cMag = t.resaltar === "hipotenusa" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
@@ -645,20 +665,20 @@ function dibujarTablero(t) {
 
       <!-- Componente Vx -->
       <line x1="100" y1="240" x2="350" y2="240" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="200" y="265" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${t.etiqueta_adyacente_o_vx || ""}</text>
+      <text x="225" y="265" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
 
       <!-- Componente Vy -->
       <line x1="350" y1="240" x2="350" y2="95" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="362" y="170" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${t.etiqueta_opuesto_o_vy || ""}</text>
+      <text x="362" y="170" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
 
       <!-- Vector principal -->
       <line x1="100" y1="240" x2="350" y2="95" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
       <polygon points="350,95 335,97 341,108" fill="${cMag}"/>
-      <text x="195" y="148" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${t.etiqueta_hipotenusa_o_magnitud || ""}</text>
+      <text x="215" y="152" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${etiqHip}</text>
 
       <!-- Arco del ángulo -->
       <path d="M 155 240 A 55 55 0 0 0 147 212" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="165" y="228" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${t.angulo ? t.angulo + "°" : "θ"}</text>
+      <text x="165" y="228" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
     `;
   } else {
     svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8">Tablero listo para representar tu problema</text>`;
