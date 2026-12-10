@@ -156,7 +156,7 @@ module.exports = async function handler(req, res) {
         const headersSupabase = {
           "Content-Type": "application/json",
           "apikey": keyLimpia,
-          "Prefer": "return=minimal"
+          "Prefer": "return=representation"
         };
 
         if (keyLimpia.startsWith("eyJ")) {
@@ -177,9 +177,14 @@ module.exports = async function handler(req, res) {
           })
         });
 
+        const cuerpoSb = await sbRes.text();
         if (!sbRes.ok) {
-          const detalle = await sbRes.text();
-          supabaseEstado = `Error ${sbRes.status}: ${detalle}`;
+          supabaseEstado = `Error ${sbRes.status} en ${baseUrl}: ${cuerpoSb}`;
+        } else {
+          const filas = JSON.parse(cuerpoSb || "[]");
+          if (!filas.length) {
+            supabaseEstado = `Respuesta vacía desde ${baseUrl}`;
+          }
         }
       } catch (dbError) {
         supabaseEstado = `Error de red: ${dbError.message}`;
