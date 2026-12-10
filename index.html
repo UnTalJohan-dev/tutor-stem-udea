@@ -12,10 +12,117 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <style>
+    /* Pantalla de ingreso (Grado y Nombre) */
+    .overlay-login {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .overlay-login.oculto {
+      display: none !important;
+    }
+    .tarjeta-login {
+      background: #ffffff;
+      color: #0f172a;
+      width: 100%;
+      max-width: 400px;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      border: 1px solid #e2e8f0;
+    }
+    .campo-login {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+    .campo-login label {
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .campo-login select,
+    .campo-login input {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .campo-login select:focus,
+    .campo-login input:focus {
+      border-color: #2563eb;
+    }
+    .btn-entrar-login {
+      width: 100%;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      padding: 11px;
+      border-radius: 10px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    .btn-entrar-login:hover {
+      background: #1d4ed8;
+    }
+    .badge-estudiante {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .badge-estudiante.oculto {
+      display: none !important;
+    }
+    .btn-salir-sesion {
+      background: #475569;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .btn-salir-sesion:hover {
+      background: #ef4444;
+    }
+    .aviso-historial {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #64748b;
+      margin: 6px 0 10px;
+    }
+
     /* Estilos para el modo oscuro */
     body.tema-oscuro {
       background-color: #0b1120 !important;
       color: #e2e8f0 !important;
+    }
+    body.tema-oscuro .tarjeta-login {
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+    body.tema-oscuro .campo-login select,
+    body.tema-oscuro .campo-login input {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
     }
     body.tema-oscuro .barra-superior {
       background-color: #0f172a !important;
@@ -79,6 +186,44 @@
   </style>
 </head>
 <body>
+  <!-- MODAL DE INGRESO SIMPLE -->
+  <div id="pantalla-login" class="overlay-login">
+    <form id="form-login" class="tarjeta-login">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 18px;">
+        <img src="logo.png?v=2" alt="Logo El Profe" style="width: 48px; height: 48px; object-fit: contain; border-radius: 10px;" />
+        <div>
+          <h2 style="margin: 0; font-size: 1.15rem;">El Profe · Acceso a clase</h2>
+          <span style="font-size: 0.82rem; color: #64748b;">I.E. Javiera Londoño Sevilla · Grado 10°</span>
+        </div>
+      </div>
+
+      <div class="campo-login">
+        <label for="login-grado">Selecciona tu grado</label>
+        <select id="login-grado" required>
+          <option value="" disabled selected>Elige tu grupo...</option>
+          <option value="10°A">10°A</option>
+          <option value="10°B">10°B</option>
+          <option value="10°C">10°C</option>
+          <option value="10°D">10°D</option>
+          <option value="10°1">10°1</option>
+          <option value="10°2">10°2</option>
+          <option value="10°3">10°3</option>
+          <option value="10°4">10°4</option>
+        </select>
+      </div>
+
+      <div class="campo-login">
+        <label for="login-nombre">Tu nombre y apellido</label>
+        <input type="text" id="login-nombre" placeholder="Ej. Mariana Gómez" required minlength="3" autocomplete="name" />
+      </div>
+
+      <button type="submit" class="btn-entrar-login">Entrar al tutor</button>
+      <p style="margin: 12px 0 0; font-size: 0.78rem; color: #64748b; text-align: center;">
+        Tu conversación se guardará automáticamente con tu grado y nombre.
+      </p>
+    </form>
+  </div>
+
   <header class="barra-superior">
     <div style="display: flex; align-items: center; gap: 12px;">
       <img src="logo.png?v=2" alt="Logo El Profe" style="width: 44px; height: 44px; object-fit: contain; border-radius: 8px;" />
@@ -88,6 +233,10 @@
       </div>
     </div>
     <div class="controles-sesion">
+      <div id="badge-estudiante" class="badge-estudiante oculto">
+        <span id="texto-estudiante"></span>
+        <button id="btn-salir" type="button" class="btn-salir-sesion" title="Cambiar de estudiante">Salir</button>
+      </div>
       <select id="selector-ejercicio">
         <option value="0">Ejercicio 1: Rampa de acceso (Trigonometría)</option>
         <option value="1">Ejercicio 2: Fuerza inclinada (Vectores)</option>
