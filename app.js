@@ -67,57 +67,13 @@ let vocesDisponibles = [];
 let vozSeleccionada = null;
 let grabandoVoz = false;
 let tableroActual = null;
-let estudianteActual = null; // { grado, nombre, sesionId }
-
-// Precarga de imágenes del avatar para alternar sin parpadeo
-const imgAvatarCerrada = new Image();
-imgAvatarCerrada.src = "logo2.jpg";
-const imgAvatarAbierta = new Image();
-imgAvatarAbierta.src = "logo.jpg";
-
-let intervaloHabla = null;
-let timeoutHabla = null;
-let avatarHablandoActual = null;
-
-function detenerAnimacionHabla() {
-  if (intervaloHabla) {
-    clearInterval(intervaloHabla);
-    intervaloHabla = null;
-  }
-  if (timeoutHabla) {
-    clearTimeout(timeoutHabla);
-    timeoutHabla = null;
-  }
-  if (avatarHablandoActual) {
-    avatarHablandoActual.src = "logo2.jpg";
-    avatarHablandoActual.classList.remove("hablando");
-    avatarHablandoActual = null;
-  }
-}
-
-function iniciarAnimacionHabla(avatarEl, duracionMs = 0) {
-  detenerAnimacionHabla();
-  if (!avatarEl) return;
-
-  avatarHablandoActual = avatarEl;
-  avatarEl.classList.add("hablando");
-  let bocaAbierta = false;
-
-  intervaloHabla = setInterval(() => {
-    bocaAbierta = !bocaAbierta;
-    avatarEl.src = bocaAbierta ? "logo.jpg" : "logo2.jpg";
-  }, 160);
-
-  if (duracionMs > 0) {
-    timeoutHabla = setTimeout(detenerAnimacionHabla, duracionMs);
-  }
-}
+let estudianteActual = null;
 
 // Elementos del DOM
 const pantallaLogin = document.getElementById("pantalla-login");
-const formLogin = document.getElementById("form-login");
 const loginGrado = document.getElementById("login-grado");
 const loginNombre = document.getElementById("login-nombre");
+const btnEntrarLogin = document.getElementById("btn-entrar-login");
 const badgeEstudiante = document.getElementById("badge-estudiante");
 const textoEstudiante = document.getElementById("texto-estudiante");
 const btnSalir = document.getElementById("btn-salir");
@@ -163,15 +119,37 @@ function activarSesionEstudiante(grado, nombre) {
   pantallaLogin.classList.add("oculto");
 }
 
-if (formLogin) {
-  formLogin.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const grado = loginGrado.value;
-    const nombre = loginNombre.value.trim();
-    if (!grado || !nombre) return;
+function procesarIngresoEstudiante() {
+  const grado = loginGrado ? loginGrado.value : "";
+  const nombre = loginNombre ? loginNombre.value.trim() : "";
 
-    activarSesionEstudiante(grado, nombre);
-    cargarEjercicio(selectorEjercicio.value);
+  if (!grado) {
+    alert("Por favor selecciona tu grupo (10-1 a 10-4).");
+    if (loginGrado) loginGrado.focus();
+    return;
+  }
+  if (nombre.length < 2) {
+    alert("Por favor escribe tu nombre y apellido.");
+    if (loginNombre) loginNombre.focus();
+    return;
+  }
+
+  activarSesionEstudiante(grado, nombre);
+  cargarEjercicio(Number(selectorEjercicio.value) || 0);
+}
+
+window.__elProfeLoginListo = true;
+
+if (btnEntrarLogin) {
+  btnEntrarLogin.addEventListener("click", procesarIngresoEstudiante);
+}
+
+if (loginNombre) {
+  loginNombre.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      procesarIngresoEstudiante();
+    }
   });
 }
 
@@ -192,6 +170,50 @@ if (btnSalir) {
     pantallaLogin.classList.remove("oculto");
     loginNombre.focus();
   });
+}
+
+// Precarga de imágenes del avatar para alternar sin parpadeo
+const imgAvatarCerrada = new Image();
+imgAvatarCerrada.src = "logo2.jpg";
+const imgAvatarAbierta = new Image();
+imgAvatarAbierta.src = "logo.jpg";
+
+let intervaloHabla = null;
+let timeoutHabla = null;
+let avatarHablandoActual = null;
+
+function detenerAnimacionHabla() {
+  if (intervaloHabla) {
+    clearInterval(intervaloHabla);
+    intervaloHabla = null;
+  }
+  if (timeoutHabla) {
+    clearTimeout(timeoutHabla);
+    timeoutHabla = null;
+  }
+  if (avatarHablandoActual) {
+    avatarHablandoActual.src = "logo2.jpg";
+    avatarHablandoActual.classList.remove("hablando");
+    avatarHablandoActual = null;
+  }
+}
+
+function iniciarAnimacionHabla(avatarEl, duracionMs = 0) {
+  detenerAnimacionHabla();
+  if (!avatarEl) return;
+
+  avatarHablandoActual = avatarEl;
+  avatarEl.classList.add("hablando");
+  let bocaAbierta = false;
+
+  intervaloHabla = setInterval(() => {
+    bocaAbierta = !bocaAbierta;
+    avatarEl.src = bocaAbierta ? "logo.jpg" : "logo2.jpg";
+  }, 160);
+
+  if (duracionMs > 0) {
+    timeoutHabla = setTimeout(detenerAnimacionHabla, duracionMs);
+  }
 }
 
 // --- LÓGICA DE TEMA OSCURO / CLARO ---
@@ -626,7 +648,7 @@ function dibujarTablero(t) {
 }
 
 async function cargarEjercicio(indice) {
-  const ej = EJERCICIOS[indice];
+  const ej = EJERCICIOS[indice] || EJERCICIOS[0];
   historial = [];
   historialChat.innerHTML = "";
   limpiarCanvasUsuario();
@@ -887,7 +909,7 @@ inputMensaje.addEventListener("keydown", (e) => {
   }
 });
 
-selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(e.target.value));
+selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(Number(e.target.value) || 0));
 
 window.addEventListener("DOMContentLoaded", () => {
   const guardado = sessionStorage.getItem("elprofe_estudiante");
@@ -903,5 +925,6 @@ window.addEventListener("DOMContentLoaded", () => {
   }
   pantallaLogin.classList.remove("oculto");
 });
+// FIN_APP_EL_PROFE
   pantallaLogin.classList.remove("oculto");
 });
