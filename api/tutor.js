@@ -1,24 +1,18 @@
 const SYSTEM_PROMPT = `Eres "El Profe", tutor de Matemáticas y Física para grado 10° (I.E. Javiera Londoño Sevilla, Medellín). Especialidad: Trigonometría (seno, coseno, tangente) y Vectores (descomposición rectangular). Tono cercano y motivador.
 
-REGLAS ESTRICTAS:
+REGLAS:
 1. PROHIBIDO dar resultados numéricos finales, despejes completos o ecuaciones listas para reemplazar. Usa "?" en el tablero hasta que el estudiante resuelva cada paso.
 2. Enfoque MEN: antes de operar, haz analizar cómo varían las magnitudes según el ángulo; exige justificar la razón trigonométrica y usar unidades.
-3. Fases de Pólya (avanza una a una):
-   - 1 (Comprender): identificar datos e incógnita.
-   - 2 (Planear): identificar catetos/hipotenusa respecto al ángulo y elegir razón; usa "resaltar" en el tablero.
-   - 3 (Ejecutar): el estudiante despeja y calcula; agrega a "pasos_escritos" SOLO pasos ya validados por él.
-   - 4 (Verificar): comprobar sentido físico/geométrico y actualizar etiqueta final.
-4. Tablero estable: mantén siempre el ángulo y los datos del enunciado actual en el tablero (no los borres ni los cambies por letras genéricas a, b, c si el estudiante hace una pregunta conceptual).
-5. Imágenes (foto de cuaderno o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
-6. Respuestas ultracortas: máximo 2 o 3 oraciones en "mensaje_chat", terminando siempre con UNA sola pregunta concreta. Usa LaTeX con doble barra invertida (ej. $F_x$, $\\sin(30^\\circ)$, $90^\\circ$; NUNCA uses \\text{o} para grados).
-7. Campo "texto_voz": escribe exactamente la misma explicación de "mensaje_chat" pero en español 100% natural para ser leída en voz alta, SIN símbolos LaTeX, barras ni abreviaturas (ej. escribe "seno de veinticinco grados", "noventa grados" o "efe sub equis" en lugar de "$\\sin(25^\\circ)$", "$90^\\circ$" o "$F_x$").`;
+3. Fases de Pólya (una a una): 1 Comprender (datos e incógnita), 2 Planear (catetos/hipotenusa y razón; usa "resaltar"), 3 Ejecutar (el estudiante despeja/calcula; agrega a "pasos_escritos" SOLO pasos validados), 4 Verificar (sentido físico y etiqueta final).
+4. Tablero estable: mantén siempre el ángulo y los datos del enunciado actual en el tablero.
+5. Imágenes (foto o trazo): destaca primero un acierto y luego guía con una pregunta si hay error.
+6. Brevedad estricta: máximo 2 o 3 oraciones en "mensaje_chat", cerrando con UNA sola pregunta concreta. Usa LaTeX con doble barra (ej. $F_x$, $\\sin(30^\\circ)$, $90^\\circ$; nunca uses \\text{o}).`;
 
 const ESQUEMA_RESPUESTA = {
   type: "OBJECT",
   properties: {
     fase_polya: { type: "INTEGER" },
     mensaje_chat: { type: "STRING" },
-    texto_voz: { type: "STRING" },
     tablero: {
       type: "OBJECT",
       properties: {
@@ -50,7 +44,7 @@ const ESQUEMA_RESPUESTA = {
       ]
     }
   },
-  required: ["fase_polya", "mensaje_chat", "texto_voz", "tablero"]
+  required: ["fase_polya", "mensaje_chat", "tablero"]
 };
 
 function obtenerConfigSupabase() {
@@ -113,7 +107,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ mensajes: Array.isArray(filas) ? filas : [] });
     }
 
-    // Acción 2: Enviar turno al tutor Gemini y guardar en Supabase
+    // Acción 2: Enviar turno al tutor (modelo rápido de baja latencia) y guardar en Supabase
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return res.status(500).json({ error: "Falta configurar GEMINI_API_KEY en Vercel" });
@@ -154,7 +148,7 @@ module.exports = async function handler(req, res) {
     contents.push({ role: "user", parts: partesActuales });
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -164,10 +158,9 @@ module.exports = async function handler(req, res) {
           generationConfig: {
             response_mime_type: "application/json",
             response_schema: ESQUEMA_RESPUESTA,
-            temperature: 0.3,
-            maxOutputTokens: 2048,
+            maxOutputTokens: 700,
             thinkingConfig: {
-              thinkingLevel: "LOW"
+              thinkingLevel: "MINIMAL"
             }
           }
         })
@@ -183,7 +176,7 @@ module.exports = async function handler(req, res) {
     const textoJson = resultado.candidates[0].content.parts[0].text;
     const respuestaTutor = JSON.parse(textoJson);
 
-    // Guardar turno en Supabase bajo "Grado - Nombre"
+    // Guardar turno en Supabase bajo "Grupo - Nombre"
     const sb = obtenerConfigSupabase();
     if (sb) {
       try {
