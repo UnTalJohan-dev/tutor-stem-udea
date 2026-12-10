@@ -373,10 +373,33 @@ function limpiarLatexCorrupto(texto) {
   if (!texto) return "";
   return texto
     .replace(/\^\s*ext\{o\}/g, "^\\circ")
+    .replace(/(\d|\))\s*\\circ\b/g, "$1^\\circ")
     .replace(/\t(ext|an|heta|imes|riangle|o\b)/g, "\\t$1")
     .replace(/\f(rac)/g, "\\f$1")
     .replace(/\r(ight|ho)/g, "\\r$1")
     .replace(/\x08(eta|egin|ar)/g, "\\b$1");
+}
+
+// Asegura que los pasos de la pizarra tengan delimitadores $ para que KaTeX los renderice
+function formatearPasoMatematico(paso) {
+  const texto = limpiarLatexCorrupto(paso).replace(/\bAngulo\b/g, "Ángulo");
+  if (texto.includes("$")) return texto;
+
+  const matchEtiqueta = texto.match(/^([^:]+:\s*)(.+)$/);
+  if (matchEtiqueta) {
+    const etiqueta = matchEtiqueta[1];
+    const valor = matchEtiqueta[2].trim();
+    if (/\\|[=^_{}]/.test(valor)) {
+      return `${etiqueta}$${valor}$`;
+    }
+    return texto;
+  }
+
+  if (/\\|[=^_{}]/.test(texto)) {
+    return `$${texto}$`;
+  }
+
+  return texto;
 }
 
 function renderizarMatematica(elemento) {
@@ -505,7 +528,7 @@ function dibujarTablero(t) {
   } else {
     t.pasos_escritos.forEach((paso) => {
       const li = document.createElement("li");
-      li.textContent = limpiarLatexCorrupto(paso);
+      li.textContent = formatearPasoMatematico(paso);
       listaPasos.appendChild(li);
     });
     renderizarMatematica(listaPasos);
