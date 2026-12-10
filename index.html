@@ -205,8 +205,6 @@
           <option value="10-2">10-2</option>
           <option value="10-3">10-3</option>
           <option value="10-4">10-4</option>
-          <option value="10-5">10-5</option>
-          <option value="10-6">10-6</option>
         </select>
       </div>
 
@@ -231,4 +229,73 @@
       </div>
     </div>
     <div class="controles-sesion">
-      <div id="badge-estudiante" class="badge-estudiante oculto
+      <div id="badge-estudiante" class="badge-estudiante oculto">
+        <span id="texto-estudiante"></span>
+        <button id="btn-salir" type="button" class="btn-salir-sesion" title="Cambiar de estudiante">Salir</button>
+      </div>
+      <select id="selector-ejercicio">
+        <option value="0">Ejercicio 1: Rampa de acceso (Trigonometría)</option>
+        <option value="1">Ejercicio 2: Fuerza inclinada (Vectores)</option>
+        <option value="2">Ejercicio 3: Sombra de un poste (Trigonometría)</option>
+        <option value="3">Ejercicio libre (Sube tu propio problema)</option>
+      </select>
+      <button id="btn-voz" type="button" style="background: #2563eb; color: #ffffff; border: none; padding: 7px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;" title="Activar o silenciar la voz del tutor">🔊 Voz: ON</button>
+      <select id="selector-voz" title="Elegir voz del tutor" style="max-width: 195px; padding: 6px 8px; border-radius: 8px; font-size: 0.82rem; cursor: pointer;">
+        <option value="">Cargando voces...</option>
+      </select>
+      <button id="btn-tema" type="button" style="background: #334155; color: #ffffff; border: 1px solid #475569; padding: 7px 11px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem;" title="Cambiar entre tema oscuro y claro">🌙 Oscuro</button>
+    </div>
+  </header>
+
+  <main class="espacio-trabajo">
+    <!-- PANEL IZQUIERDO: TABLERO VIRTUAL + CAPA DE DIBUJO -->
+    <section class="panel-tablero">
+      <div id="enunciado-problema" class="caja-enunciado"></div>
+
+      <div class="herramientas-lapiz">
+        <span class="etiqueta-herramienta">✏️ Lápiz del estudiante:</span>
+        <button class="btn-color activo" data-color="#e11d48" style="background:#e11d48;" title="Rojo"></button>
+        <button class="btn-color" data-color="#2563eb" style="background:#2563eb;" title="Azul"></button>
+        <button class="btn-color" data-color="#16a34a" style="background:#16a34a;" title="Verde"></button>
+        <button id="btn-limpiar-dibujo" class="btn-secundario">Borrar mis trazos</button>
+        <span id="estado-dibujo" class="estado-dibujo oculto">Dibujo listo para enviar</span>
+      </div>
+
+      <div class="contenedor-lienzo">
+        <!-- Capa 1: Dibujo geométrico del profesor (SVG) -->
+        <svg id="tablero-profesor" viewBox="0 0 500 300" xmlns="http://www.w3.org/2000/svg"></svg>
+        <!-- Capa 2: Lienzo transparente donde dibuja el estudiante -->
+        <canvas id="capa-dibujo" width="500" height="300"></canvas>
+      </div>
+
+      <div class="pizarra-ecuaciones">
+        <h3>📝 Procedimiento validado paso a paso</h3>
+        <ul id="lista-pasos">
+          <li class="paso-vacio">Aquí aparecerán tus ecuaciones a medida que las resuelvas en el chat...</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- PANEL DERECHO: CHAT SOCRÁTICO + CÁMARA + MICRÓFONO -->
+    <section class="panel-chat">
+      <div id="historial-chat" class="historial-chat"></div>
+
+      <div id="preview-adjunto" class="preview-adjunto oculto">
+        <img id="img-preview" src="" alt="Vista previa del cuaderno" />
+        <span>Foto del cuaderno lista para enviar</span>
+        <button id="btn-quitar-foto" title="Quitar foto">✕</button>
+      </div>
+
+      <div class="barra-entrada">
+        <input type="file" id="input-foto" accept="image/*" capture="environment" class="oculto" />
+        <button id="btn-foto" type="button" class="btn-icono" title="Tomar foto o subir imagen del cuaderno">📷</button>
+        <button id="btn-microfono" type="button" class="btn-icono" title="Dictar respuesta con el micrófono">🎙️</button>
+        <textarea id="input-mensaje" rows="2" placeholder="Escribe tu respuesta, dicta con 🎙️, dibuja en el tablero o sube foto..."></textarea>
+        <button id="btn-enviar" class="btn-enviar">Enviar</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
