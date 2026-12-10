@@ -223,7 +223,7 @@
 <body>
   <!-- MODAL DE INGRESO SIMPLE -->
   <div id="pantalla-login" class="overlay-login">
-    <form id="form-login" class="tarjeta-login">
+    <div id="form-login" class="tarjeta-login">
       <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 18px;">
         <img src="logo.png?v=2" alt="Logo El Profe" style="width: 48px; height: 48px; object-fit: contain; border-radius: 10px;" />
         <div>
@@ -234,7 +234,7 @@
 
       <div class="campo-login">
         <label for="login-grado">Selecciona tu grupo</label>
-        <select id="login-grado" required>
+        <select id="login-grado">
           <option value="" disabled selected>Elige tu grupo...</option>
           <option value="10-1">10-1</option>
           <option value="10-2">10-2</option>
@@ -245,14 +245,14 @@
 
       <div class="campo-login">
         <label for="login-nombre">Tu nombre y apellido</label>
-        <input type="text" id="login-nombre" placeholder="Ej. Mariana Gómez" required minlength="3" autocomplete="name" />
+        <input type="text" id="login-nombre" placeholder="Ej. Mariana Gómez" autocomplete="name" />
       </div>
 
-      <button type="submit" class="btn-entrar-login">Entrar al tutor</button>
+      <button type="button" id="btn-entrar-login" class="btn-entrar-login">Entrar al tutor</button>
       <p style="margin: 12px 0 0; font-size: 0.78rem; color: #64748b; text-align: center;">
         Tu conversación se guardará automáticamente con tu grupo y nombre.
       </p>
-    </form>
+    </div>
   </div>
 
   <header class="barra-superior">
@@ -331,6 +331,18 @@
     </section>
   </main>
 
+  <script>
+    document.getElementById("btn-entrar-login").addEventListener("click", function () {
+      if (window.__elProfeLoginListo) return;
+      var grado = document.getElementById("login-grado").value;
+      var nombre = document.getElementById("login-nombre").value.trim();
+      if (!grado || nombre.length < 2) {
+        alert("Selecciona tu grupo y escribe tu nombre para entrar.");
+        return;
+      }
+      alert("El archivo app.js no terminó de cargarse correctamente. Verifica en GitHub que esté pegado completo hasta la última línea.");
+    });
+  </script>
   <script src="app.js"></script>
 </body>
 </html>
