@@ -572,8 +572,10 @@ function quitarFoto() {
 
 btnQuitarFoto.addEventListener("click", quitarFoto);
 
-// --- ENVÍO AL BACKEND CON REINTENTO AUTOMÁTICO ---
+// --- ENVÍO AL BACKEND ---
 async function enviarMensaje() {
+  if (btnEnviar.disabled) return;
+
   const textoUsuario = inputMensaje.value.trim();
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
 
@@ -606,45 +608,25 @@ async function enviarMensaje() {
   btnEnviar.textContent = "Pensando...";
 
   try {
-    let data = null;
-    let ultimoError = "";
+    const respuesta = await fetch("/api/tutor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        codigoEstudiante: obtenerIdSesion(),
+        tituloEjercicio: ejActual.titulo,
+        enunciado: ejActual.enunciado,
+        historial: historial.slice(-6),
+        mensaje: textoUsuario,
+        imagenBase64: imagenAEnviar,
+        tipoImagen: tipoImagen
+      })
+    });
 
-    for (let intento = 1; intento <= 2; intento++) {
-      try {
-        const respuesta = await fetch("/api/tutor", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            codigoEstudiante: obtenerIdSesion(),
-            tituloEjercicio: ejActual.titulo,
-            enunciado: ejActual.enunciado,
-            historial: historial.slice(-6),
-            mensaje: textoUsuario,
-            imagenBase64: imagenAEnviar,
-            tipoImagen: tipoImagen
-          })
-        });
+    const textoCrudo = await respuesta.text();
+    const data = JSON.parse(textoCrudo);
 
-        const textoCrudo = await respuesta.text();
-        data = JSON.parse(textoCrudo);
-
-        if (respuesta.ok && data.respuesta) {
-          ultimoError = "";
-          break;
-        } else {
-          ultimoError = data.error || `Error ${respuesta.status}`;
-        }
-      } catch (e) {
-        ultimoError = "Tiempo de espera agotado o respuesta incompleta";
-      }
-
-      if (intento === 1) {
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-    }
-
-    if (ultimoError || !data || !data.respuesta) {
-      throw new Error(ultimoError || "No se pudo obtener respuesta");
+    if (!respuesta.ok || !data.respuesta) {
+      throw new Error(data.error || `Error ${respuesta.status}`);
     }
 
     const tutor = data.respuesta;
@@ -653,6 +635,10 @@ async function enviarMensaje() {
     dibujarTablero(tutor.tablero);
     agregarMensajeChat("tutor", tutor.mensaje_chat, null, textoVozFinal);
     hablarTexto(textoVozFinal);
+
+    if (data.supabaseEstado && data.supabaseEstado !== "ok") {
+      agregarMensajeChat("tutor", `⚠️ Aviso Supabase: ${data.supabaseEstado}`);
+    }
 
     historial.push({ role: "user", text: textoMostrado });
     historial.push({ role: "model", text: tutor.mensaje_chat });
