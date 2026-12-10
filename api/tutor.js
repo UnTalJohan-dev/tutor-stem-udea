@@ -53,18 +53,36 @@ const ESQUEMA_RESPUESTA = {
   required: ["fase_polya", "mensaje_chat", "texto_voz", "tablero"]
 };
 
+function obtenerConfigSupabase() {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_KEY;
+  if (!supabaseUrl || !supabaseKey) return null;
+
+  const baseUrl = supabaseUrl
+    .trim()
+    .replace(/\/rest\/v1\/?$/, "")
+    .replace(/\/$/, "");
+  const keyLimpia = supabaseKey.trim();
+  const headers = {
+    "Content-Type": "application/json",
+    "apikey": keyLimpia
+  };
+
+  if (keyLimpia.startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${keyLimpia}`;
+  }
+
+  return { baseUrl, headers };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Método no permitido" });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: "Falta configurar GEMINI_API_KEY en Vercel" });
-  }
-
   try {
     const {
+      accion,
       codigoEstudiante,
       tituloEjercicio,
       enunciado,
@@ -73,6 +91,33 @@ module.exports = async function handler(req, res) {
       imagenBase64,
       tipoImagen
     } = req.body;
+
+    // Acción 1: Recuperar conversación guardada del estudiante en Supabase
+    if (accion === "cargar_historial") {
+      const sb = obtenerConfigSupabase();
+      if (!sb || !codigoEstudiante || !tituloEjercicio) {
+        return res.status(200).json({ mensajes: [] });
+      }
+
+      const query = `sesion_id=ilike.${encodeURIComponent(codigoEstudiante.trim())}&ejercicio=eq.${encodeURIComponent(tituloEjercicio)}&order=created_at.asc&limit=40`;
+      const sbRes = await fetch(`${sb.baseUrl}/rest/v1/interacciones?${query}`, {
+        method: "GET",
+        headers: sb.headers
+      });
+
+      if (!sbRes.ok) {
+        return res.status(200).json({ mensajes: [] });
+      }
+
+      const filas = await sbRes.json();
+      return res.status(200).json({ mensajes: Array.isArray(filas) ? filas : [] });
+    }
+
+    // Acción 2: Enviar turno al tutor Gemini y guardar en Supabase
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: "Falta configurar GEMINI_API_KEY en Vercel" });
+    }
 
     const contents = [
       {
@@ -138,31 +183,16 @@ module.exports = async function handler(req, res) {
     const textoJson = resultado.candidates[0].content.parts[0].text;
     const respuestaTutor = JSON.parse(textoJson);
 
-    // Guardar registro anónimo en Supabase para análisis de tesis
-    const supabaseUrl = process.env.SUPABASE_URL;
-    const supabaseKey = process.env.SUPABASE_KEY;
-
-    if (supabaseUrl && supabaseKey) {
+    // Guardar turno en Supabase bajo "Grado - Nombre"
+    const sb = obtenerConfigSupabase();
+    if (sb) {
       try {
-        const baseUrl = supabaseUrl
-          .trim()
-          .replace(/\/rest\/v1\/?$/, "")
-          .replace(/\/$/, "");
-        const keyLimpia = supabaseKey.trim();
-
-        const headersSupabase = {
-          "Content-Type": "application/json",
-          "apikey": keyLimpia,
-          "Prefer": "return=minimal"
-        };
-
-        if (keyLimpia.startsWith("eyJ")) {
-          headersSupabase["Authorization"] = `Bearer ${keyLimpia}`;
-        }
-
-        await fetch(`${baseUrl}/rest/v1/interacciones`, {
+        await fetch(`${sb.baseUrl}/rest/v1/interacciones`, {
           method: "POST",
-          headers: headersSupabase,
+          headers: {
+            ...sb.headers,
+            "Prefer": "return=minimal"
+          },
           body: JSON.stringify({
             sesion_id: codigoEstudiante || "anonimo",
             ejercicio: tituloEjercicio || enunciado,
