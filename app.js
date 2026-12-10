@@ -69,6 +69,50 @@ let grabandoVoz = false;
 let tableroActual = null;
 let estudianteActual = null; // { grado, nombre, sesionId }
 
+// Precarga de imágenes del avatar para alternar sin parpadeo
+const imgAvatarCerrada = new Image();
+imgAvatarCerrada.src = "logo2.jpg";
+const imgAvatarAbierta = new Image();
+imgAvatarAbierta.src = "logo.jpg";
+
+let intervaloHabla = null;
+let timeoutHabla = null;
+let avatarHablandoActual = null;
+
+function detenerAnimacionHabla() {
+  if (intervaloHabla) {
+    clearInterval(intervaloHabla);
+    intervaloHabla = null;
+  }
+  if (timeoutHabla) {
+    clearTimeout(timeoutHabla);
+    timeoutHabla = null;
+  }
+  if (avatarHablandoActual) {
+    avatarHablandoActual.src = "logo2.jpg";
+    avatarHablandoActual.classList.remove("hablando");
+    avatarHablandoActual = null;
+  }
+}
+
+function iniciarAnimacionHabla(avatarEl, duracionMs = 0) {
+  detenerAnimacionHabla();
+  if (!avatarEl) return;
+
+  avatarHablandoActual = avatarEl;
+  avatarEl.classList.add("hablando");
+  let bocaAbierta = false;
+
+  intervaloHabla = setInterval(() => {
+    bocaAbierta = !bocaAbierta;
+    avatarEl.src = bocaAbierta ? "logo.jpg" : "logo2.jpg";
+  }, 160);
+
+  if (duracionMs > 0) {
+    timeoutHabla = setTimeout(detenerAnimacionHabla, duracionMs);
+  }
+}
+
 // Elementos del DOM
 const pantallaLogin = document.getElementById("pantalla-login");
 const formLogin = document.getElementById("form-login");
@@ -139,6 +183,7 @@ if (btnSalir) {
     historialChat.innerHTML = "";
     limpiarCanvasUsuario();
     quitarFoto();
+    detenerAnimacionHabla();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
@@ -237,7 +282,8 @@ if (selectorVoz) {
       vozSeleccionada = elegida;
       localStorage.setItem("elprofe_voz_preferida", elegida.name);
       if (vozActiva) {
-        hablarTexto("Hola, así suena mi voz para ayudarte en clase.", true);
+        const ultimoAvatar = historialChat.querySelector(".fila-mensaje-tutor:last-of-type .avatar-tutor");
+        hablarTexto("Hola, así suena mi voz para ayudarte en clase.", true, ultimoAvatar);
       }
     }
   });
@@ -262,17 +308,36 @@ function prepararTextoParaVoz(texto) {
     .trim();
 }
 
-function hablarTexto(texto, forzar = false) {
-  if ((!vozActiva && !forzar) || !("speechSynthesis" in window) || !texto) return;
+function hablarTexto(texto, forzar = false, avatarEl = null) {
+  if (!texto) return;
 
+  if ((!vozActiva && !forzar) || !("speechSynthesis" in window)) {
+    if (avatarEl && !forzar) {
+      iniciarAnimacionHabla(avatarEl, 2200);
+    }
+    return;
+  }
+
+  detenerAnimacionHabla();
   window.speechSynthesis.cancel();
+
   const limpio = prepararTextoParaVoz(texto);
+  const duracionMaxSeguridad = Math.max(2500, limpio.length * 85);
   const locucion = new SpeechSynthesisUtterance(limpio);
   locucion.lang = vozSeleccionada ? vozSeleccionada.lang : "es-CO";
   if (vozSeleccionada) locucion.voice = vozSeleccionada;
   locucion.rate = 1.03;
   locucion.pitch = 1.0;
 
+  locucion.onstart = () => {
+    if (avatarEl) iniciarAnimacionHabla(avatarEl, duracionMaxSeguridad);
+  };
+  locucion.onend = () => detenerAnimacionHabla();
+  locucion.onerror = () => detenerAnimacionHabla();
+
+  if (avatarEl) {
+    iniciarAnimacionHabla(avatarEl, duracionMaxSeguridad);
+  }
   window.speechSynthesis.speak(locucion);
 }
 
@@ -292,6 +357,7 @@ btnVoz.addEventListener("click", () => {
       selectorVoz.disabled = true;
       selectorVoz.style.opacity = "0.6";
     }
+    detenerAnimacionHabla();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 });
@@ -357,6 +423,7 @@ if (btnMicrofono) {
     if (grabandoVoz) {
       reconocimiento.stop();
     } else {
+      detenerAnimacionHabla();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       try {
         inputMensaje.placeholder = "Activando micrófono...";
@@ -423,25 +490,48 @@ function agregarMensajeChat(rol, texto, imagenUrl = null) {
   spanTexto.textContent = textoLimpio;
   div.appendChild(spanTexto);
 
-  if (rol === "tutor" && "speechSynthesis" in window) {
-    const btnEscuchar = document.createElement("button");
-    btnEscuchar.type = "button";
-    btnEscuchar.textContent = " 🔈";
-    btnEscuchar.title = "Escuchar este mensaje";
-    btnEscuchar.style.cssText = "background: none; border: none; cursor: pointer; font-size: 1rem; margin-left: 6px; vertical-align: middle;";
-    btnEscuchar.addEventListener("click", () => hablarTexto(textoLimpio, true));
-    div.appendChild(btnEscuchar);
+  let avatarEl = null;
+
+  if (rol === "tutor") {
+    const fila = document.createElement("div");
+    fila.className = "fila-mensaje-tutor";
+
+    avatarEl = document.createElement("img");
+    avatarEl.src = "logo2.jpg";
+    avatarEl.alt = "El Profe";
+    avatarEl.className = "avatar-tutor";
+
+    if ("speechSynthesis" in window) {
+      const btnEscuchar = document.createElement("button");
+      btnEscuchar.type = "button";
+      btnEscuchar.textContent = " 🔈";
+      btnEscuchar.title = "Escuchar este mensaje";
+      btnEscuchar.style.cssText = "background: none; border: none; cursor: pointer; font-size: 1rem; margin-left: 6px; vertical-align: middle;";
+      btnEscuchar.addEventListener("click", () => hablarTexto(textoLimpio, true, avatarEl));
+      div.appendChild(btnEscuchar);
+    }
+
+    if (imagenUrl) {
+      const img = document.createElement("img");
+      img.src = imagenUrl;
+      div.appendChild(img);
+    }
+
+    fila.appendChild(avatarEl);
+    fila.appendChild(div);
+    historialChat.appendChild(fila);
+  } else {
+    if (imagenUrl) {
+      const img = document.createElement("img");
+      img.src = imagenUrl;
+      div.appendChild(img);
+    }
+    historialChat.appendChild(div);
   }
 
-  if (imagenUrl) {
-    const img = document.createElement("img");
-    img.src = imagenUrl;
-    div.appendChild(img);
-  }
-
-  historialChat.appendChild(div);
   renderizarMatematica(spanTexto);
   historialChat.scrollTop = historialChat.scrollHeight;
+  return avatarEl;
 }
 
 function dibujarTablero(t) {
@@ -541,6 +631,7 @@ async function cargarEjercicio(indice) {
   historialChat.innerHTML = "";
   limpiarCanvasUsuario();
   quitarFoto();
+  detenerAnimacionHabla();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
@@ -548,7 +639,7 @@ async function cargarEjercicio(indice) {
   renderizarMatematica(enunciadoEl);
   dibujarTablero(ej.tableroInicial);
 
-  agregarMensajeChat("tutor", ej.saludo);
+  const avatarSaludo = agregarMensajeChat("tutor", ej.saludo);
   historial.push({ role: "model", text: ej.saludo });
 
   // Consultar si el estudiante ya tiene conversación guardada para este ejercicio
@@ -594,7 +685,7 @@ async function cargarEjercicio(indice) {
     }
   }
 
-  hablarTexto(ej.saludo);
+  hablarTexto(ej.saludo, false, avatarSaludo);
 }
 
 // --- LÓGICA DEL LÁPIZ SOBRE EL TABLERO ---
@@ -716,6 +807,7 @@ async function enviarMensaje() {
   const textoUsuario = inputMensaje.value.trim();
   if (!textoUsuario && !fotoCuadernoBase64 && !hayTrazosUsuario) return;
 
+  detenerAnimacionHabla();
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
@@ -769,8 +861,8 @@ async function enviarMensaje() {
     const tutor = data.respuesta;
 
     dibujarTablero(tutor.tablero);
-    agregarMensajeChat("tutor", tutor.mensaje_chat);
-    hablarTexto(tutor.mensaje_chat);
+    const avatarRespuesta = agregarMensajeChat("tutor", tutor.mensaje_chat);
+    hablarTexto(tutor.mensaje_chat, false, avatarRespuesta);
 
     historial.push({ role: "user", text: textoMostrado });
     historial.push({ role: "model", text: tutor.mensaje_chat });
@@ -778,7 +870,8 @@ async function enviarMensaje() {
     limpiarCanvasUsuario();
     quitarFoto();
   } catch (err) {
-    agregarMensajeChat("tutor", `⚠️ No se pudo conectar (${err.message}). Intenta enviar de nuevo.`);
+    const avatarError = agregarMensajeChat("tutor", `⚠️ No se pudo conectar (${err.message}). Intenta enviar de nuevo.`);
+    iniciarAnimacionHabla(avatarError, 1800);
     console.error(err);
   } finally {
     btnEnviar.disabled = false;
@@ -808,5 +901,7 @@ window.addEventListener("DOMContentLoaded", () => {
       }
     } catch (e) {}
   }
+  pantallaLogin.classList.remove("oculto");
+});
   pantallaLogin.classList.remove("oculto");
 });
