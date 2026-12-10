@@ -926,5 +926,3 @@ window.addEventListener("DOMContentLoaded", () => {
   pantallaLogin.classList.remove("oculto");
 });
 // FIN_APP_EL_PROFE
-  pantallaLogin.classList.remove("oculto");
-});
