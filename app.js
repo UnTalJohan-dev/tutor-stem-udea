@@ -613,9 +613,16 @@ function dibujarTablero(t) {
   const etiqHip = limpiarEtiquetaTablero(t.etiqueta_hipotenusa_o_magnitud);
   const etiqOpu = limpiarEtiquetaTablero(t.etiqueta_opuesto_o_vy);
   const etiqAdy = limpiarEtiquetaTablero(t.etiqueta_adyacente_o_vx);
-  const anguloLimpio = t.angulo
+
+  const anguloNumero = parseFloat(String(t.angulo ?? "").replace(/[^0-9.]/g, ""));
+  const tieneAnguloValido = !Number.isNaN(anguloNumero) && anguloNumero > 0 && anguloNumero < 90;
+  const anguloLimpio = tieneAnguloValido
     ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
     : "θ";
+
+  // Ángulo visual acotado entre 15° y 72° para que ningún lado colapse, manteniendo la proporción real (>45° más alto, <45° más largo)
+  const angVisual = tieneAnguloValido ? Math.max(15, Math.min(72, anguloNumero)) : 32;
+  const rad = (angVisual * Math.PI) / 180;
 
   let svgHtml = `<defs>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
@@ -630,22 +637,49 @@ function dibujarTablero(t) {
     const cAdy = t.resaltar === "adyacente" ? colorResaltado : colorNormal;
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
 
+    // Proporción dinámica según el ángulo real
+    const x0 = 95;
+    const y0 = 245;
+    let base = 280;
+    let altura = base * Math.tan(rad);
+    if (altura > 175) {
+      altura = 175;
+      base = altura / Math.tan(rad);
+    }
+
+    const x1 = x0 + base;
+    const y1 = y0 - altura;
+
+    // Cuadro del ángulo recto proporcional al tamaño del cateto
+    const sq = Math.min(16, base * 0.24, altura * 0.24);
+
+    // Arco del ángulo proporcional
+    const rArc = Math.min(50, base * 0.5);
+    const arcX = x0 + rArc * Math.cos(rad);
+    const arcY = y0 - rArc * Math.sin(rad);
+    const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
+    const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
+
+    // Etiqueta de la hipotenusa desplazada hacia afuera de la diagonal
+    const hipMidX = (x0 + x1) / 2 - Math.sin(rad) * 12;
+    const hipMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
+
     svgHtml += `
       <!-- Cateto adyacente (base) -->
-      <line x1="90" y1="245" x2="390" y2="245" stroke="${cAdy}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cAdy}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-linecap="round"/>
       <!-- Cateto opuesto (altura) -->
-      <line x1="390" y1="245" x2="390" y2="75" stroke="${cOpu}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cOpu}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-linecap="round"/>
       <!-- Hipotenusa -->
-      <line x1="90" y1="245" x2="390" y2="75" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round"/>
       <!-- Ángulo recto -->
-      <polyline points="372,245 372,227 390,227" fill="none" stroke="${colorAngRecto}" stroke-width="2"/>
+      <polyline points="${x1 - sq},${y0} ${x1 - sq},${y0 - sq} ${x1},${y0 - sq}" fill="none" stroke="${colorAngRecto}" stroke-width="2"/>
       <!-- Arco del ángulo -->
-      <path d="M 145 245 A 55 55 0 0 0 137 218" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="155" y="233" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
-      <!-- Etiquetas limpias sin cruzar líneas -->
-      <text x="226" y="148" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${etiqHip}</text>
-      <text x="404" y="165" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${etiqOpu}</text>
-      <text x="240" y="270" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${etiqAdy}</text>
+      <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 0 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
+      <text x="${angTextX}" y="${angTextY}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      <!-- Etiquetas -->
+      <text x="${hipMidX}" y="${hipMidY}" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${etiqHip}</text>
+      <text x="${x1 + 12}" y="${(y0 + y1) / 2 + 5}" text-anchor="start" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${etiqOpu}</text>
+      <text x="${(x0 + x1) / 2}" y="${y0 + 24}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${etiqAdy}</text>
     `;
   } else if (t.tipo_figura === "plano_vectorial") {
     const cMag = t.resaltar === "hipotenusa" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
@@ -653,32 +687,63 @@ function dibujarTablero(t) {
     const cVx = t.resaltar === "adyacente" ? colorResaltado : (esOscuro ? "#f87171" : "#dc2626");
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#c084fc" : "#7c3aed");
 
+    // Origen y magnitud visual constante para que Fx y Fy reflejen la proporción real del ángulo
+    const x0 = 115;
+    const y0 = 240;
+    const magVisual = 185;
+    const vxLen = magVisual * Math.cos(rad);
+    const vyLen = magVisual * Math.sin(rad);
+    const x1 = x0 + vxLen;
+    const y1 = y0 - vyLen;
+
+    // Punta de flecha orientada exactamente en la dirección del vector
+    const arrowLen = 14;
+    const arrowWidth = 6;
+    const baseFlechaX = x1 - arrowLen * Math.cos(rad);
+    const baseFlechaY = y1 + arrowLen * Math.sin(rad);
+    const p1x = baseFlechaX - arrowWidth * Math.sin(rad);
+    const p1y = baseFlechaY - arrowWidth * Math.cos(rad);
+    const p2x = baseFlechaX + arrowWidth * Math.sin(rad);
+    const p2y = baseFlechaY + arrowWidth * Math.cos(rad);
+
+    // Arco del ángulo proporcional
+    const rArc = Math.min(50, vxLen * 0.55);
+    const arcX = x0 + rArc * Math.cos(rad);
+    const arcY = y0 - rArc * Math.sin(rad);
+    const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
+    const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
+
+    // Posición de etiqueta de magnitud sin invadir el eje Y
+    const magMidX = Math.max(x0 + 10, (x0 + x1) / 2 - Math.sin(rad) * 12);
+    const magMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
+    const magAnchor = magMidX <= x0 + 14 ? "start" : "end";
+
     svgHtml += `
       <!-- Ejes X y Y -->
-      <line x1="60" y1="240" x2="440" y2="240" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="440,240 430,235 430,245" fill="#94a3b8"/>
-      <text x="445" y="244" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
+      <line x1="65" y1="${y0}" x2="440" y2="${y0}" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="440,${y0} 430,${y0 - 5} 430,${y0 + 5}" fill="#94a3b8"/>
+      <text x="445" y="${y0 + 4}" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
 
-      <line x1="100" y1="270" x2="100" y2="35" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="100,35 95,45 105,45" fill="#94a3b8"/>
-      <text x="95" y="25" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
+      <line x1="${x0}" y1="270" x2="${x0}" y2="35" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="${x0},35 ${x0 - 5},45 ${x0 + 5},45" fill="#94a3b8"/>
+      <text x="${x0 - 5}" y="25" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
 
       <!-- Componente Vx -->
-      <line x1="100" y1="240" x2="350" y2="240" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="225" y="265" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
+      <text x="${(x0 + x1) / 2}" y="${y0 + 24}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
 
       <!-- Componente Vy -->
-      <line x1="350" y1="240" x2="350" y2="95" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="362" y="170" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
+      <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
+      <text x="${x1 + 12}" y="${(y0 + y1) / 2 + 5}" text-anchor="start" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
 
       <!-- Vector principal -->
-      <line x1="100" y1="240" x2="350" y2="95" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
-      <polygon points="350,95 335,97 341,108" fill="${cMag}"/>
-      <text x="215" y="152" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${etiqHip}</text>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="${x1},${y1} ${p1x},${p1y} ${p2x},${p2y}" fill="${cMag}"/>
+      <text x="${magMidX}" y="${magMidY}" text-anchor="${magAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${etiqHip}</text>
 
       <!-- Arco del ángulo -->
-      <path d="M 155 240 A 55 55 0 0 0 147 212" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="165" y="228" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 0 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
+      <text x="${angTextX}" y="${angTextY}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
     `;
   } else {
     svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8">Tablero listo para representar tu problema</text>`;
