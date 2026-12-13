@@ -48,6 +48,28 @@
       .barra-entrada, .preview-adjunto { flex-shrink: 0; }
     }
 
+    .barra-ejercicio-libre {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .btn-reiniciar-libre {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .btn-reiniciar-libre:hover {
+      background: #dbeafe;
+    }
+
     .fila-mensaje-tutor {
       display: flex;
       align-items: flex-start;
@@ -184,6 +206,17 @@
       border-color: #334155 !important;
       color: #f1f5f9 !important;
     }
+    body.tema-oscuro .barra-ejercicio-libre {
+      border-top-color: #334155;
+    }
+    body.tema-oscuro .btn-reiniciar-libre {
+      background: #1e3a8a;
+      color: #dbeafe;
+      border-color: #3b82f6;
+    }
+    body.tema-oscuro .btn-reiniciar-libre:hover {
+      background: #1d4ed8;
+    }
     body.tema-oscuro .pizarra-ecuaciones h3 { color: #93c5fd !important; }
     body.tema-oscuro #lista-pasos li {
       background-color: #0f172a !important;
@@ -285,7 +318,14 @@
 
   <main class="espacio-trabajo">
     <section class="panel-tablero">
-      <div id="enunciado-problema" class="caja-enunciado"></div>
+      <div class="caja-enunciado">
+        <div id="enunciado-problema"></div>
+        <div id="barra-ejercicio-libre" class="barra-ejercicio-libre oculto">
+          <button id="btn-reiniciar-libre" type="button" class="btn-reiniciar-libre" title="Limpiar tablero y empezar un nuevo ejercicio libre">
+            🔄 Nuevo ejercicio libre
+          </button>
+        </div>
+      </div>
 
       <div class="herramientas-lapiz">
         <span class="etiqueta-herramienta">✏️ Lápiz del estudiante:</span>
