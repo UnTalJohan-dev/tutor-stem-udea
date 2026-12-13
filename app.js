@@ -620,7 +620,7 @@ function dibujarTablero(t) {
     ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
     : "θ";
 
-  // Ángulo visual acotado entre 15° y 72° para que ningún lado colapse, manteniendo la proporción real (>45° más alto, <45° más largo)
+  // Ángulo visual acotado entre 15° y 72° para mantener la proporción real (>45° más alto, <45° más largo)
   const angVisual = tieneAnguloValido ? Math.max(15, Math.min(72, anguloNumero)) : 32;
   const rad = (angVisual * Math.PI) / 180;
 
@@ -637,7 +637,6 @@ function dibujarTablero(t) {
     const cAdy = t.resaltar === "adyacente" ? colorResaltado : colorNormal;
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
 
-    // Proporción dinámica según el ángulo real
     const x0 = 95;
     const y0 = 245;
     let base = 280;
@@ -650,17 +649,14 @@ function dibujarTablero(t) {
     const x1 = x0 + base;
     const y1 = y0 - altura;
 
-    // Cuadro del ángulo recto proporcional al tamaño del cateto
     const sq = Math.min(16, base * 0.24, altura * 0.24);
 
-    // Arco del ángulo proporcional
     const rArc = Math.min(50, base * 0.5);
     const arcX = x0 + rArc * Math.cos(rad);
     const arcY = y0 - rArc * Math.sin(rad);
     const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
     const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
 
-    // Etiqueta de la hipotenusa desplazada hacia afuera de la diagonal
     const hipMidX = (x0 + x1) / 2 - Math.sin(rad) * 12;
     const hipMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
 
@@ -687,7 +683,6 @@ function dibujarTablero(t) {
     const cVx = t.resaltar === "adyacente" ? colorResaltado : (esOscuro ? "#f87171" : "#dc2626");
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#c084fc" : "#7c3aed");
 
-    // Origen y magnitud visual constante para que Fx y Fy reflejen la proporción real del ángulo
     const x0 = 115;
     const y0 = 240;
     const magVisual = 185;
@@ -696,7 +691,6 @@ function dibujarTablero(t) {
     const x1 = x0 + vxLen;
     const y1 = y0 - vyLen;
 
-    // Punta de flecha orientada exactamente en la dirección del vector
     const arrowLen = 14;
     const arrowWidth = 6;
     const baseFlechaX = x1 - arrowLen * Math.cos(rad);
@@ -706,14 +700,12 @@ function dibujarTablero(t) {
     const p2x = baseFlechaX + arrowWidth * Math.sin(rad);
     const p2y = baseFlechaY + arrowWidth * Math.cos(rad);
 
-    // Arco del ángulo proporcional
     const rArc = Math.min(50, vxLen * 0.55);
     const arcX = x0 + rArc * Math.cos(rad);
     const arcY = y0 - rArc * Math.sin(rad);
     const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
     const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
 
-    // Posición de etiqueta de magnitud sin invadir el eje Y
     const magMidX = Math.max(x0 + 10, (x0 + x1) / 2 - Math.sin(rad) * 12);
     const magMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
     const magAnchor = magMidX <= x0 + 14 ? "start" : "end";
