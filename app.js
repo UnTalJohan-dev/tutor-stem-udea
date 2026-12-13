@@ -1,3 +1,5 @@
+const ENUNCIADO_LIBRE_DEFAULT = "Escribe el enunciado de tu ejercicio de trigonometría o vectores, o tómale una foto a tu cuaderno con el botón 📷.";
+
 const EJERCICIOS = [
   {
     titulo: "Rampa de acceso (Trigonometría)",
@@ -43,7 +45,7 @@ const EJERCICIOS = [
   },
   {
     titulo: "Ejercicio libre",
-    enunciado: "Escribe el enunciado de tu ejercicio de trigonometría o vectores, o tómale una foto a tu cuaderno con el botón 📷.",
+    enunciado: ENUNCIADO_LIBRE_DEFAULT,
     saludo: "¡Hola! Escribe aquí el ejercicio que estás trabajando en clase o sube una foto de tu cuaderno con el botón de cámara para que lo resolvamos paso a paso.",
     tableroInicial: {
       tipo_figura: "ninguna",
@@ -80,6 +82,8 @@ const btnSalir = document.getElementById("btn-salir");
 
 const selectorEjercicio = document.getElementById("selector-ejercicio");
 const enunciadoEl = document.getElementById("enunciado-problema");
+const barraEjercicioLibre = document.getElementById("barra-ejercicio-libre");
+const btnReiniciarLibre = document.getElementById("btn-reiniciar-libre");
 const svgTablero = document.getElementById("tablero-profesor");
 const canvasDibujo = document.getElementById("capa-dibujo");
 const ctx = canvasDibujo.getContext("2d");
@@ -772,8 +776,19 @@ function dibujarTablero(t) {
   }
 }
 
-async function cargarEjercicio(indice) {
+async function cargarEjercicio(indice, opciones = {}) {
+  const { reiniciarLibre = false } = opciones;
   const ej = EJERCICIOS[indice] || EJERCICIOS[0];
+
+  if (indice === 3) {
+    if (barraEjercicioLibre) barraEjercicioLibre.classList.remove("oculto");
+    if (reiniciarLibre) {
+      ej.enunciado = ENUNCIADO_LIBRE_DEFAULT;
+    }
+  } else if (barraEjercicioLibre) {
+    barraEjercicioLibre.classList.add("oculto");
+  }
+
   historial = [];
   historialChat.innerHTML = "";
   limpiarCanvasUsuario();
@@ -788,8 +803,8 @@ async function cargarEjercicio(indice) {
   const avatarSaludo = agregarMensajeChat("tutor", ej.saludo);
   historial.push({ role: "model", text: ej.saludo });
 
-  // Consultar si el estudiante ya tiene conversación guardada para este ejercicio
-  if (estudianteActual && estudianteActual.sesionId) {
+  // Consultar si el estudiante ya tiene conversación guardada (excepto al reiniciar ejercicio libre)
+  if (!reiniciarLibre && estudianteActual && estudianteActual.sesionId) {
     try {
       const res = await fetch("/api/tutor", {
         method: "POST",
@@ -834,6 +849,13 @@ async function cargarEjercicio(indice) {
   if (vozActiva) {
     hablarTexto(ej.saludo, false, avatarSaludo);
   }
+}
+
+if (btnReiniciarLibre) {
+  btnReiniciarLibre.addEventListener("click", () => {
+    cargarEjercicio(3, { reiniciarLibre: true });
+    if (inputMensaje) inputMensaje.focus();
+  });
 }
 
 // --- LÓGICA DEL LÁPIZ SOBRE EL TABLERO ---
@@ -973,9 +995,10 @@ async function enviarMensaje() {
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
   const ejActual = EJERCICIOS[selectorEjercicio.value];
-  if (selectorEjercicio.value === "3" && historial.length === 1 && textoUsuario) {
-    ejActual.enunciado = textoUsuario;
-    enunciadoEl.textContent = textoUsuario;
+  if (selectorEjercicio.value === "3" && historial.length === 1) {
+    const nuevoEnunciado = textoUsuario || "Ejercicio libre (imagen del cuaderno)";
+    ejActual.enunciado = nuevoEnunciado;
+    enunciadoEl.textContent = nuevoEnunciado;
     renderizarMatematica(enunciadoEl);
   }
 
