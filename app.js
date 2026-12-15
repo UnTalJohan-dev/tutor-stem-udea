@@ -69,6 +69,8 @@ let vocesDisponibles = [];
 let vozSeleccionada = null;
 let grabandoVoz = false;
 let tableroActual = null;
+let firmaTableroAnterior = null;
+let cantidadPasosAnteriores = 0;
 let estudianteActual = null;
 
 // Elementos del DOM
@@ -101,6 +103,37 @@ const estadoDibujo = document.getElementById("estado-dibujo");
 const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
 const btnTema = document.getElementById("btn-tema");
+
+// Inyectar estilos de animación para los pasos algebraicos
+(function inyectarEstilosAnimacionTablero() {
+  if (document.getElementById("estilos-animacion-tablero")) return;
+  const style = document.createElement("style");
+  style.id = "estilos-animacion-tablero";
+  style.textContent = `
+    @keyframes escribirPasoTablero {
+      0% {
+        opacity: 0;
+        transform: translateX(-12px);
+        background-color: rgba(37, 99, 235, 0.22);
+      }
+      65% {
+        opacity: 1;
+        transform: translateX(0);
+        background-color: rgba(37, 99, 235, 0.14);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+        background-color: transparent;
+      }
+    }
+    .paso-animado {
+      animation: escribirPasoTablero 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+      border-radius: 6px;
+    }
+  `;
+  document.head.appendChild(style);
+})();
 
 // --- PERSISTENCIA LOCAL DEL ESTADO DEL TABLERO Y ENUNCIADO ---
 function obtenerClaveEstadoEjercicio(indice) {
@@ -319,7 +352,7 @@ function aplicarTema(oscuro) {
     }
   }
   localStorage.setItem("elprofe_tema", oscuro ? "oscuro" : "claro");
-  if (tableroActual) dibujarTablero(tableroActual);
+  if (tableroActual) dibujarTablero(tableroActual, { animar: false });
 }
 
 if (localStorage.getItem("elprofe_tema") === "oscuro") {
@@ -669,8 +702,22 @@ function agregarMensajeChat(rol, texto, imagenUrl = null) {
   return avatarEl;
 }
 
-function dibujarTablero(t) {
+// Helpers para construir atributos de animación mano alzada en SVG
+function attrTrazo(animar, duracionMs, retrasoMs) {
+  if (!animar) return "";
+  return `pathLength="100" class="trazo-mano" style="--dur:${duracionMs}ms; --del:${retrasoMs}ms;"`;
+}
+
+function attrTexto(animar, retrasoMs, duracionMs = 300) {
+  if (!animar) return "";
+  return `class="texto-mano" style="--dur:${duracionMs}ms; --del:${retrasoMs}ms;"`;
+}
+
+function dibujarTablero(t, opciones = {}) {
+  const { animar = true, forzarRedibujo = false } = opciones;
+  const tableroPrevio = tableroActual ? JSON.parse(JSON.stringify(tableroActual)) : null;
   tableroActual = JSON.parse(JSON.stringify(t));
+
   const esOscuro = document.body.classList.contains("tema-oscuro");
   const colorGrid = esOscuro ? "#1e293b" : "#f1f5f9";
   const colorNormal = esOscuro ? "#f1f5f9" : "#1e293b";
@@ -687,7 +734,44 @@ function dibujarTablero(t) {
     ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
     : "θ";
 
+  // Detectar si cambió la geometría principal o solo se actualizó una etiqueta
+  const firmaGeometria = `${t.tipo_figura}|${tieneAnguloValido ? anguloNumero : "none"}`;
+  const cambioGeometria = forzarRedibujo || firmaGeometria !== firmaTableroAnterior;
+  firmaTableroAnterior = firmaGeometria;
+
+  const animarGeometria = animar && cambioGeometria;
+  const animarEtiqHip = animar && (cambioGeometria || limpiarEtiquetaTablero(tableroPrevio?.etiqueta_hipotenusa_o_magnitud) !== etiqHip);
+  const animarEtiqOpu = animar && (cambioGeometria || limpiarEtiquetaTablero(tableroPrevio?.etiqueta_opuesto_o_vy) !== etiqOpu);
+  const animarEtiqAdy = animar && (cambioGeometria || limpiarEtiquetaTablero(tableroPrevio?.etiqueta_adyacente_o_vx) !== etiqAdy);
+
   let svgHtml = `<defs>
+    <style>
+      @keyframes trazarLineaMano {
+        from { stroke-dashoffset: 100; }
+        to { stroke-dashoffset: 0; }
+      }
+      @keyframes aparecerElementoMano {
+        0% {
+          opacity: 0;
+          transform: scale(0.88);
+        }
+        100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      .trazo-mano {
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        animation: trazarLineaMano var(--dur, 400ms) cubic-bezier(0.25, 0.8, 0.25, 1) var(--del, 0ms) forwards;
+      }
+      .texto-mano {
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: aparecerElementoMano var(--dur, 300ms) cubic-bezier(0.22, 1, 0.36, 1) var(--del, 0ms) forwards;
+      }
+    </style>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
       <path d="M 25 0 L 0 0 0 25" fill="none" stroke="${colorGrid}" stroke-width="1"/>
     </pattern>
@@ -728,20 +812,20 @@ function dibujarTablero(t) {
 
     svgHtml += `
       <!-- Cateto adyacente (base) -->
-      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cAdy}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cAdy}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-linecap="round" ${attrTrazo(animarGeometria, 360, 0)}/>
       <!-- Cateto opuesto (altura) -->
-      <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cOpu}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cOpu}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-linecap="round" ${attrTrazo(animarGeometria, 360, 260)}/>
       <!-- Hipotenusa -->
-      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round"/>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cHip}" stroke-width="${t.resaltar === 'hipotenusa' ? 5 : 3}" stroke-linecap="round" ${attrTrazo(animarGeometria, 420, 520)}/>
       <!-- Ángulo recto -->
-      <polyline points="${x1 - sq},${y0} ${x1 - sq},${y0 - sq} ${x1},${y0 - sq}" fill="none" stroke="${colorAngRecto}" stroke-width="2"/>
+      <polyline points="${x1 - sq},${y0} ${x1 - sq},${y0 - sq} ${x1},${y0 - sq}" fill="none" stroke="${colorAngRecto}" stroke-width="2" ${attrTrazo(animarGeometria, 240, 740)}/>
       <!-- Arco del ángulo -->
-      <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 0 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="${angTextX}" y="${angTextY}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 0 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3" ${attrTrazo(animarGeometria, 280, 860)}/>
+      <text x="${angTextX}" y="${angTextY}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}" ${attrTexto(animarGeometria, 1020)}>${anguloLimpio}</text>
       <!-- Etiquetas -->
-      <text x="${hipMidX}" y="${hipMidY}" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}">${etiqHip}</text>
-      <text x="${x1 + 12}" y="${(y0 + y1) / 2 + 5}" text-anchor="start" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}">${etiqOpu}</text>
-      <text x="${(x0 + x1) / 2}" y="${y0 + 24}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}">${etiqAdy}</text>
+      <text x="${hipMidX}" y="${hipMidY}" text-anchor="end" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cHip}" ${attrTexto(animarEtiqHip, cambioGeometria ? 880 : 0)}>${etiqHip}</text>
+      <text x="${x1 + 12}" y="${(y0 + y1) / 2 + 5}" text-anchor="start" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cOpu}" ${attrTexto(animarEtiqOpu, cambioGeometria ? 600 : 0)}>${etiqOpu}</text>
+      <text x="${(x0 + x1) / 2}" y="${y0 + 24}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cAdy}" ${attrTexto(animarEtiqAdy, cambioGeometria ? 340 : 0)}>${etiqAdy}</text>
     `;
   } else if (t.tipo_figura === "plano_vectorial") {
     const cMag = t.resaltar === "hipotenusa" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
@@ -784,12 +868,12 @@ function dibujarTablero(t) {
     if (es90) {
       const sq = 18;
       indicadorAnguloHtml = `
-        <polyline points="${x0 + sq},${y0} ${x0 + sq},${y0 - sq} ${x0},${y0 - sq}" fill="none" stroke="${cAng}" stroke-width="2.5"/>
-        <text x="${x0 + sq + 8}" y="${y0 - 8}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+        <polyline points="${x0 + sq},${y0} ${x0 + sq},${y0 - sq} ${x0},${y0 - sq}" fill="none" stroke="${cAng}" stroke-width="2.5" ${attrTrazo(animarGeometria, 250, 950)}/>
+        <text x="${x0 + sq + 8}" y="${y0 - 8}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}" ${attrTexto(animarGeometria, 1120)}>${anguloLimpio}</text>
       `;
     } else if (es0) {
       indicadorAnguloHtml = `
-        <text x="${x0 + 38}" y="${y0 - 10}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+        <text x="${x0 + 38}" y="${y0 - 10}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}" ${attrTexto(animarGeometria, 950)}>${anguloLimpio}</text>
       `;
     } else {
       const rArc = enPrimerCuadrante ? 42 : 30;
@@ -799,8 +883,8 @@ function dibujarTablero(t) {
       const angTextX = x0 + (rArc + 15) * Math.cos(rad / 2);
       const angTextY = y0 - (rArc + 15) * Math.sin(rad / 2) + 4;
       indicadorAnguloHtml = `
-        <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 ${largeArc} 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
-        <text x="${angTextX}" y="${angTextY}" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+        <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 ${largeArc} 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3" ${attrTrazo(animarGeometria, 280, 960)}/>
+        <text x="${angTextX}" y="${angTextY}" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}" ${attrTexto(animarGeometria, 1140)}>${anguloLimpio}</text>
       `;
     }
 
@@ -818,48 +902,68 @@ function dibujarTablero(t) {
     const vyTextY = esHorizontal ? y0 + 24 : (y0 + y1) / 2 + 5;
     const vyAnchor = vxLen < 0 ? "end" : "start";
 
-    svgHtml += `
-      <!-- Ejes X y Y -->
-      <line x1="55" y1="${y0}" x2="445" y2="${y0}" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="445,${y0} 435,${y0 - 5} 435,${y0 + 5}" fill="#94a3b8"/>
-      <text x="450" y="${y0 + 4}" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
+    // Máscaras para animar el trazado de las líneas punteadas Vx y Vy sin deformar los guiones
+    const masksHtml = animarGeometria
+      ? `
+      <mask id="mask-vx" maskUnits="userSpaceOnUse">
+        <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="white" stroke-width="12" ${attrTrazo(true, 320, 620)}/>
+      </mask>
+      <mask id="mask-vy" maskUnits="userSpaceOnUse">
+        <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="white" stroke-width="12" ${attrTrazo(true, 320, 780)}/>
+      </mask>`
+      : "";
 
-      <line x1="${x0}" y1="275" x2="${x0}" y2="30" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="${x0},30 ${x0 - 5},40 ${x0 + 5},40" fill="#94a3b8"/>
-      <text x="${x0 - 5}" y="22" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
+    svgHtml += `
+      ${masksHtml}
+      <!-- Ejes X y Y -->
+      <line x1="55" y1="${y0}" x2="445" y2="${y0}" stroke="#94a3b8" stroke-width="2" ${attrTrazo(animarGeometria, 280, 0)}/>
+      <polygon points="445,${y0} 435,${y0 - 5} 435,${y0 + 5}" fill="#94a3b8" ${attrTexto(animarGeometria, 240, 180)}/>
+      <text x="450" y="${y0 + 4}" font-family="sans-serif" font-size="13" fill="#94a3b8" ${attrTexto(animarGeometria, 260, 200)}>X</text>
+
+      <line x1="${x0}" y1="275" x2="${x0}" y2="30" stroke="#94a3b8" stroke-width="2" ${attrTrazo(animarGeometria, 280, 120)}/>
+      <polygon points="${x0},30 ${x0 - 5},40 ${x0 + 5},40" fill="#94a3b8" ${attrTexto(animarGeometria, 360, 180)}/>
+      <text x="${x0 - 5}" y="22" font-family="sans-serif" font-size="13" fill="#94a3b8" ${attrTexto(animarGeometria, 380, 200)}>Y</text>
 
       <!-- Componente Vx -->
-      ${!esVertical ? `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>` : ""}
-      <text x="${vxTextX}" y="${vxTextY}" text-anchor="${vxAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
+      ${!esVertical ? `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4" ${animarGeometria ? 'mask="url(#mask-vx)"' : ""}/>` : ""}
+      <text x="${vxTextX}" y="${vxTextY}" text-anchor="${vxAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}" ${attrTexto(animarEtiqAdy, cambioGeometria ? 860 : 0)}>${etiqAdy}</text>
 
       <!-- Componente Vy -->
-      ${!esHorizontal ? `<line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>` : ""}
-      <text x="${vyTextX}" y="${vyTextY}" text-anchor="${vyAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
+      ${!esHorizontal ? `<line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4" ${animarGeometria ? 'mask="url(#mask-vy)"' : ""}/>` : ""}
+      <text x="${vyTextX}" y="${vyTextY}" text-anchor="${vyAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}" ${attrTexto(animarEtiqOpu, cambioGeometria ? 1020 : 0)}>${etiqOpu}</text>
 
       <!-- Vector principal -->
-      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
-      <polygon points="${x1},${y1} ${p1x},${p1y} ${p2x},${p2y}" fill="${cMag}"/>
-      <text x="${magMidX}" y="${magMidY}" text-anchor="${magAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${etiqHip}</text>
+      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cMag}" stroke-width="4" stroke-linecap="round" ${attrTrazo(animarGeometria, 420, 340)}/>
+      <polygon points="${x1},${y1} ${p1x},${p1y} ${p2x},${p2y}" fill="${cMag}" ${attrTexto(animarGeometria, 720, 180)}/>
+      <text x="${magMidX}" y="${magMidY}" text-anchor="${magAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}" ${attrTexto(animarEtiqHip, cambioGeometria ? 760 : 0)}>${etiqHip}</text>
 
       <!-- Indicador del ángulo -->
       ${indicadorAnguloHtml}
     `;
   } else {
-    svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8">Tablero listo para representar tu problema</text>`;
+    svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8" ${attrTexto(animar, 80)}>Tablero listo para representar tu problema</text>`;
   }
 
   svgTablero.innerHTML = svgHtml;
 
-  // Actualizar pasos algebraicos
+  // Actualizar pasos algebraicos (animando únicamente los pasos recién agregados)
+  const pasos = Array.isArray(t.pasos_escritos) ? t.pasos_escritos : [];
   listaPasos.innerHTML = "";
-  if (!t.pasos_escritos || t.pasos_escritos.length === 0) {
+  if (pasos.length === 0) {
+    cantidadPasosAnteriores = 0;
     listaPasos.innerHTML = `<li class="paso-vacio">Aquí aparecerán tus ecuaciones a medida que las resuelvas en el chat...</li>`;
   } else {
-    t.pasos_escritos.forEach((paso) => {
+    const inicioAnimacion = animar && !forzarRedibujo ? cantidadPasosAnteriores : 0;
+    pasos.forEach((paso, idx) => {
       const li = document.createElement("li");
       li.textContent = formatearPasoMatematico(paso);
+      if (animar && idx >= inicioAnimacion) {
+        li.classList.add("paso-animado");
+        li.style.animationDelay = `${(idx - inicioAnimacion) * 180}ms`;
+      }
       listaPasos.appendChild(li);
     });
+    cantidadPasosAnteriores = pasos.length;
     renderizarMatematica(listaPasos);
   }
 }
@@ -885,6 +989,8 @@ async function cargarEjercicio(indice, opciones = {}) {
 
   historial = [];
   historialChat.innerHTML = "";
+  firmaTableroAnterior = null;
+  cantidadPasosAnteriores = 0;
   limpiarCanvasUsuario();
   quitarFoto();
   detenerAudioTutor();
@@ -898,7 +1004,7 @@ async function cargarEjercicio(indice, opciones = {}) {
 
   enunciadoEl.textContent = enunciadoMostrar;
   renderizarMatematica(enunciadoEl);
-  dibujarTablero(estadoLocal?.tablero || ej.tableroInicial);
+  dibujarTablero(estadoLocal?.tablero || ej.tableroInicial, { animar: true, forzarRedibujo: true });
 
   const avatarSaludo = agregarMensajeChat("tutor", ej.saludo);
   historial.push({ role: "model", text: ej.saludo });
@@ -948,7 +1054,7 @@ async function cargarEjercicio(indice, opciones = {}) {
 
         if (ultimosPasos.length > 0 && tableroActual) {
           tableroActual.pasos_escritos = ultimosPasos;
-          dibujarTablero(tableroActual);
+          dibujarTablero(tableroActual, { animar: false });
         }
         return;
       }
@@ -1021,7 +1127,18 @@ document.querySelectorAll(".btn-color").forEach((btn) => {
 function exportarTableroCombinado() {
   return new Promise((resolve) => {
     const esOscuro = document.body.classList.contains("tema-oscuro");
-    const svgString = new XMLSerializer().serializeToString(svgTablero);
+    const svgClon = svgTablero.cloneNode(true);
+    svgClon.querySelectorAll(".trazo-mano").forEach((el) => {
+      el.classList.remove("trazo-mano");
+      el.removeAttribute("stroke-dasharray");
+      el.removeAttribute("stroke-dashoffset");
+    });
+    svgClon.querySelectorAll(".texto-mano").forEach((el) => {
+      el.classList.remove("texto-mano");
+      el.style.opacity = "1";
+    });
+
+    const svgString = new XMLSerializer().serializeToString(svgClon);
     const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(svgBlob);
     const img = new Image();
@@ -1142,7 +1259,7 @@ async function enviarMensaje() {
 
     const tutor = data.respuesta;
 
-    dibujarTablero(tutor.tablero);
+    dibujarTablero(tutor.tablero, { animar: true });
     guardarEstadoEjercicioLocal(indiceActual, ejActual.enunciado, tableroActual);
 
     const avatarRespuesta = agregarMensajeChat("tutor", tutor.mensaje_chat);
