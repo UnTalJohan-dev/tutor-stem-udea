@@ -86,14 +86,38 @@ function obtenerConfigSupabase() {
   return { baseUrl, headers };
 }
 
-async function consultarGeminiConRespaldo(apiKey, payload) {
-  const modelos = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
+function esperar(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function consultarGeminiConRespaldo(apiKey, basePayload) {
+  const intentos = [
+    { modelo: "gemini-3.5-flash-lite", thinkingLevel: "MINIMAL", esperaMs: 0 },
+    { modelo: "gemini-3.5-flash-lite", thinkingLevel: "MINIMAL", esperaMs: 850 },
+    { modelo: "gemini-3.6-flash", thinkingLevel: "MINIMAL", esperaMs: 0 },
+    { modelo: "gemini-3.8-flash", thinkingLevel: "LOW", esperaMs: 0 }
+  ];
+
   let ultimoStatus = 500;
   let ultimoMensaje = "Error en Gemini";
 
-  for (const modelo of modelos) {
+  for (const intento of intentos) {
+    if (intento.esperaMs > 0) {
+      await esperar(intento.esperaMs);
+    }
+
+    const payload = {
+      ...basePayload,
+      generationConfig: {
+        ...basePayload.generationConfig,
+        thinkingConfig: {
+          thinkingLevel: intento.thinkingLevel
+        }
+      }
+    };
+
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${intento.modelo}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -109,7 +133,7 @@ async function consultarGeminiConRespaldo(apiKey, payload) {
     ultimoStatus = response.status;
     ultimoMensaje = resultado.error?.message || ultimoMensaje;
 
-    if (response.status !== 503 && response.status !== 429) {
+    if (![404, 429, 503].includes(response.status)) {
       break;
     }
   }
@@ -169,10 +193,12 @@ module.exports = async function handler(req, res) {
     ];
 
     for (const turno of historial) {
-      contents.push({
-        role: turno.role === "model" ? "model" : "user",
-        parts: [{ text: turno.text }]
-      });
+      if (turno && turno.text && String(turno.text).trim()) {
+        contents.push({
+          role: turno.role === "model" ? "model" : "user",
+          parts: [{ text: String(turno.text) }]
+        });
+      }
     }
 
     const partesActuales = [];
@@ -201,10 +227,7 @@ module.exports = async function handler(req, res) {
       generationConfig: {
         response_mime_type: "application/json",
         response_schema: ESQUEMA_RESPUESTA,
-        maxOutputTokens: 700,
-        thinkingConfig: {
-          thinkingLevel: "MINIMAL"
-        }
+        maxOutputTokens: 700
       }
     });
 
