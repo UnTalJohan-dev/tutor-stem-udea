@@ -506,12 +506,13 @@ if (btnMicrofono) {
   });
 }
 
-// Repara comandos LaTeX si JSON interpretó \t, \f, \r o \b como caracteres de control
+// Repara comandos LaTeX corruptos o exponentes de grados truncados (ej. 90^)
 function limpiarLatexCorrupto(texto) {
   if (!texto) return "";
   return texto
     .replace(/\^\s*ext\{o\}/g, "^\\circ")
     .replace(/(\d|\))\s*\\circ\b/g, "$1^\\circ")
+    .replace(/(\d+)\^\s*(?:circ\b)?(?=\$|\s|$|[.,;?!])/g, "$1^\\circ")
     .replace(/\t(ext|an|heta|imes|riangle|o\b)/g, "\\t$1")
     .replace(/\f(rac)/g, "\\f$1")
     .replace(/\r(ight|ho)/g, "\\r$1")
@@ -532,9 +533,12 @@ function limpiarEtiquetaTablero(valor) {
     .trim();
 }
 
-// Asegura que los pasos de la pizarra tengan delimitadores $ para que KaTeX los renderice
+// Asegura que los pasos de la pizarra tengan delimitadores $ y espacios bien formateados en KaTeX
 function formatearPasoMatematico(paso) {
-  const texto = limpiarLatexCorrupto(paso).replace(/\bAngulo\b/g, "Ángulo");
+  const texto = limpiarLatexCorrupto(paso)
+    .replace(/\bAngulo\b/g, "Ángulo")
+    .replace(/(\d+)\s*grados\b/gi, "$1^\\circ");
+
   if (texto.includes("$")) return texto;
 
   const matchEtiqueta = texto.match(/^([^:]+:\s*)(.+)$/);
@@ -542,13 +546,17 @@ function formatearPasoMatematico(paso) {
     const etiqueta = matchEtiqueta[1];
     const valor = matchEtiqueta[2].trim();
     if (/\\|[=^_{}]/.test(valor)) {
-      return `${etiqueta}$${valor}$`;
+      const valorConUnidades = valor.replace(/(\d)\s+([A-Za-z]+)\b/g, "$1\\text{ $2}");
+      return `${etiqueta}$${valorConUnidades}$`;
     }
     return texto;
   }
 
   if (/\\|[=^_{}]/.test(texto)) {
-    return `$${texto}$`;
+    const textoConUnidades = texto
+      .replace(/^([A-Za-zÁÉÍÓÚáéíóúñÑ\s]+)(=)/, (_, izq, eq) => `\\text{${izq.trim()}} ${eq}`)
+      .replace(/(\d)\s+([A-Za-z]+)\b/g, "$1\\text{ $2}");
+    return `$${textoConUnidades}$`;
   }
 
   return texto;
@@ -634,15 +642,11 @@ function dibujarTablero(t) {
   const etiqOpu = limpiarEtiquetaTablero(t.etiqueta_opuesto_o_vy);
   const etiqAdy = limpiarEtiquetaTablero(t.etiqueta_adyacente_o_vx);
 
-  const anguloNumero = parseFloat(String(t.angulo ?? "").replace(/[^0-9.]/g, ""));
-  const tieneAnguloValido = !Number.isNaN(anguloNumero) && anguloNumero > 0 && anguloNumero < 90;
+  const anguloNumero = parseFloat(String(t.angulo ?? "").replace(/[^0-9.-]/g, ""));
+  const tieneAnguloValido = !Number.isNaN(anguloNumero) && anguloNumero >= 0 && anguloNumero <= 360;
   const anguloLimpio = tieneAnguloValido
     ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
     : "θ";
-
-  // Ángulo visual fiel entre 5° y 89°
-  const angVisual = tieneAnguloValido ? Math.max(5, Math.min(89, anguloNumero)) : 32;
-  const rad = (angVisual * Math.PI) / 180;
 
   let svgHtml = `<defs>
     <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse">
@@ -656,6 +660,9 @@ function dibujarTablero(t) {
     const cOpu = t.resaltar === "opuesto" ? colorResaltado : colorNormal;
     const cAdy = t.resaltar === "adyacente" ? colorResaltado : colorNormal;
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#60a5fa" : "#2563eb");
+
+    const angVisual = tieneAnguloValido ? Math.max(5, Math.min(89, anguloNumero)) : 32;
+    const rad = (angVisual * Math.PI) / 180;
 
     const x0 = 95;
     const y0 = 245;
@@ -703,64 +710,100 @@ function dibujarTablero(t) {
     const cVx = t.resaltar === "adyacente" ? colorResaltado : (esOscuro ? "#f87171" : "#dc2626");
     const cAng = t.resaltar === "angulo" ? colorResaltado : (esOscuro ? "#c084fc" : "#7c3aed");
 
-    const x0 = 115;
-    const y0 = 240;
-    const magVisual = 185;
-    const vxLen = magVisual * Math.cos(rad);
-    const vyLen = magVisual * Math.sin(rad);
+    const angVisual = tieneAnguloValido ? anguloNumero : 32;
+    const rad = (angVisual * Math.PI) / 180;
+    const enPrimerCuadrante = angVisual >= 0 && angVisual <= 90;
+
+    const x0 = enPrimerCuadrante ? 130 : 250;
+    const y0 = enPrimerCuadrante ? 235 : 155;
+    const magVisual = enPrimerCuadrante ? 175 : 112;
+
+    const cosVal = Math.abs(Math.cos(rad)) < 1e-6 ? 0 : Math.cos(rad);
+    const sinVal = Math.abs(Math.sin(rad)) < 1e-6 ? 0 : Math.sin(rad);
+
+    const vxLen = magVisual * cosVal;
+    const vyLen = magVisual * sinVal;
     const x1 = x0 + vxLen;
     const y1 = y0 - vyLen;
 
     const arrowLen = 14;
     const arrowWidth = 6;
-    const baseFlechaX = x1 - arrowLen * Math.cos(rad);
-    const baseFlechaY = y1 + arrowLen * Math.sin(rad);
-    const p1x = baseFlechaX - arrowWidth * Math.sin(rad);
-    const p1y = baseFlechaY - arrowWidth * Math.cos(rad);
-    const p2x = baseFlechaX + arrowWidth * Math.sin(rad);
-    const p2y = baseFlechaY + arrowWidth * Math.cos(rad);
+    const baseFlechaX = x1 - arrowLen * cosVal;
+    const baseFlechaY = y1 + arrowLen * sinVal;
+    const p1x = baseFlechaX - arrowWidth * sinVal;
+    const p1y = baseFlechaY - arrowWidth * cosVal;
+    const p2x = baseFlechaX + arrowWidth * sinVal;
+    const p2y = baseFlechaY + arrowWidth * cosVal;
 
-    const rArc = 42;
-    const arcX = x0 + rArc * Math.cos(rad);
-    const arcY = y0 - rArc * Math.sin(rad);
-    const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
-    const angTextY = Math.min(y0 - 8, y0 - (rArc + 14) * Math.sin(rad / 2) + 4);
+    const es90 = Math.abs(angVisual - 90) < 0.01;
+    const es0 = Math.abs(angVisual) < 0.01 || Math.abs(angVisual - 360) < 0.01;
+    const esVertical = Math.abs(vxLen) < 1;
+    const esHorizontal = Math.abs(vyLen) < 1;
 
-    // Evitar cruces de etiquetas en ángulos muy cercanos a 90°
-    const esAnguloEmpinado = angVisual > 58;
-    const magMidX = esAnguloEmpinado ? x0 - 12 : (x0 + x1) / 2 - Math.sin(rad) * 12;
-    const magMidY = (y0 + y1) / 2 - (esAnguloEmpinado ? 0 : Math.cos(rad) * 12);
-    const magAnchor = "end";
+    // Arco o cuadro de ángulo
+    let indicadorAnguloHtml = "";
+    if (es90) {
+      const sq = 18;
+      indicadorAnguloHtml = `
+        <polyline points="${x0 + sq},${y0} ${x0 + sq},${y0 - sq} ${x0},${y0 - sq}" fill="none" stroke="${cAng}" stroke-width="2.5"/>
+        <text x="${x0 + sq + 8}" y="${y0 - 8}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      `;
+    } else if (es0) {
+      indicadorAnguloHtml = `
+        <text x="${x0 + 38}" y="${y0 - 10}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      `;
+    } else {
+      const rArc = enPrimerCuadrante ? 42 : 30;
+      const arcX = x0 + rArc * cosVal;
+      const arcY = y0 - rArc * sinVal;
+      const largeArc = angVisual > 180 ? 1 : 0;
+      const angTextX = x0 + (rArc + 15) * Math.cos(rad / 2);
+      const angTextY = y0 - (rArc + 15) * Math.sin(rad / 2) + 4;
+      indicadorAnguloHtml = `
+        <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 ${largeArc} 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
+        <text x="${angTextX}" y="${angTextY}" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      `;
+    }
 
-    const vxTextX = vxLen < 45 ? x0 + 6 : (x0 + x1) / 2;
-    const vxAnchor = vxLen < 45 ? "start" : "middle";
+    // Posiciones limpias para etiquetas sin colisiones
+    const esEmpinado = angVisual > 58 && angVisual < 122;
+    const magMidX = esEmpinado ? x0 - 14 : (x0 + x1) / 2 - sinVal * 14;
+    const magMidY = esHorizontal ? y0 - 14 : (y0 + y1) / 2 - (esEmpinado ? 0 : cosVal * 14);
+    const magAnchor = esEmpinado ? "end" : (vxLen < 0 ? "start" : (esHorizontal ? "middle" : "end"));
+
+    const vxTextX = esVertical ? x0 + 12 : (x0 + x1) / 2;
+    const vxTextY = vyLen < 0 ? y0 - 12 : y0 + 24;
+    const vxAnchor = esVertical ? "start" : "middle";
+
+    const vyTextX = vxLen < 0 ? x1 - 12 : x1 + 14;
+    const vyTextY = esHorizontal ? y0 + 24 : (y0 + y1) / 2 + 5;
+    const vyAnchor = vxLen < 0 ? "end" : "start";
 
     svgHtml += `
       <!-- Ejes X y Y -->
-      <line x1="65" y1="${y0}" x2="440" y2="${y0}" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="440,${y0} 430,${y0 - 5} 430,${y0 + 5}" fill="#94a3b8"/>
-      <text x="445" y="${y0 + 4}" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
+      <line x1="55" y1="${y0}" x2="445" y2="${y0}" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="445,${y0} 435,${y0 - 5} 435,${y0 + 5}" fill="#94a3b8"/>
+      <text x="450" y="${y0 + 4}" font-family="sans-serif" font-size="13" fill="#94a3b8">X</text>
 
-      <line x1="${x0}" y1="270" x2="${x0}" y2="35" stroke="#94a3b8" stroke-width="2"/>
-      <polygon points="${x0},35 ${x0 - 5},45 ${x0 + 5},45" fill="#94a3b8"/>
-      <text x="${x0 - 5}" y="25" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
+      <line x1="${x0}" y1="275" x2="${x0}" y2="30" stroke="#94a3b8" stroke-width="2"/>
+      <polygon points="${x0},30 ${x0 - 5},40 ${x0 + 5},40" fill="#94a3b8"/>
+      <text x="${x0 - 5}" y="22" font-family="sans-serif" font-size="13" fill="#94a3b8">Y</text>
 
       <!-- Componente Vx -->
-      <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="${vxTextX}" y="${y0 + 24}" text-anchor="${vxAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
+      ${!esVertical ? `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>` : ""}
+      <text x="${vxTextX}" y="${vxTextY}" text-anchor="${vxAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
 
       <!-- Componente Vy -->
-      <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="${x1 + 12}" y="${(y0 + y1) / 2 + 5}" text-anchor="start" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
+      ${!esHorizontal ? `<line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>` : ""}
+      <text x="${vyTextX}" y="${vyTextY}" text-anchor="${vyAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVy}">${etiqOpu}</text>
 
       <!-- Vector principal -->
       <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cMag}" stroke-width="4" stroke-linecap="round"/>
       <polygon points="${x1},${y1} ${p1x},${p1y} ${p2x},${p2y}" fill="${cMag}"/>
       <text x="${magMidX}" y="${magMidY}" text-anchor="${magAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cMag}">${etiqHip}</text>
 
-      <!-- Arco del ángulo -->
-      <path d="M ${x0 + rArc} ${y0} A ${rArc} ${rArc} 0 0 0 ${arcX} ${arcY}" fill="none" stroke="${cAng}" stroke-width="3"/>
-      <text x="${angTextX}" y="${angTextY}" font-family="sans-serif" font-size="14" font-weight="bold" fill="${cAng}">${anguloLimpio}</text>
+      <!-- Indicador del ángulo -->
+      ${indicadorAnguloHtml}
     `;
   } else {
     svgHtml += `<text x="250" y="150" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#94a3b8">Tablero listo para representar tu problema</text>`;
