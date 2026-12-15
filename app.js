@@ -102,6 +102,42 @@ const btnVoz = document.getElementById("btn-voz");
 const selectorVoz = document.getElementById("selector-voz");
 const btnTema = document.getElementById("btn-tema");
 
+// --- PERSISTENCIA LOCAL DEL ESTADO DEL TABLERO Y ENUNCIADO ---
+function obtenerClaveEstadoEjercicio(indice) {
+  const id = estudianteActual ? estudianteActual.sesionId : "anonimo";
+  return `elprofe_estado_${id}_${indice}`;
+}
+
+function obtenerClaveResetLibre() {
+  const id = estudianteActual ? estudianteActual.sesionId : "anonimo";
+  return `elprofe_reset_libre_${id}`;
+}
+
+function guardarEstadoEjercicioLocal(indice, enunciadoTexto, tableroObj) {
+  if (!estudianteActual) return;
+  try {
+    localStorage.setItem(
+      obtenerClaveEstadoEjercicio(indice),
+      JSON.stringify({
+        enunciado: enunciadoTexto,
+        tablero: tableroObj
+      })
+    );
+  } catch (e) {
+    console.warn("No se pudo guardar estado local:", e);
+  }
+}
+
+function leerEstadoEjercicioLocal(indice) {
+  if (!estudianteActual) return null;
+  try {
+    const raw = localStorage.getItem(obtenerClaveEstadoEjercicio(indice));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 // --- LÓGICA DE ACCESO SIMPLE (GRUPO Y NOMBRE) ---
 function formatearNombre(texto) {
   return texto
@@ -139,7 +175,9 @@ function procesarIngresoEstudiante() {
   }
 
   activarSesionEstudiante(grado, nombre);
-  cargarEjercicio(Number(selectorEjercicio.value) || 0);
+  const indiceGuardado = Number(sessionStorage.getItem("elprofe_ejercicio_actual")) || 0;
+  selectorEjercicio.value = String(indiceGuardado);
+  cargarEjercicio(indiceGuardado);
 }
 
 window.__elProfeLoginListo = true;
@@ -160,6 +198,7 @@ if (loginNombre) {
 if (btnSalir) {
   btnSalir.addEventListener("click", () => {
     sessionStorage.removeItem("elprofe_estudiante");
+    sessionStorage.removeItem("elprofe_ejercicio_actual");
     estudianteActual = null;
     historial = [];
     historialChat.innerHTML = "";
@@ -829,10 +868,16 @@ async function cargarEjercicio(indice, opciones = {}) {
   const { reiniciarLibre = false } = opciones;
   const ej = EJERCICIOS[indice] || EJERCICIOS[0];
 
+  sessionStorage.setItem("elprofe_ejercicio_actual", String(indice));
+
   if (indice === 3) {
     if (barraEjercicioLibre) barraEjercicioLibre.classList.remove("oculto");
     if (reiniciarLibre) {
       ej.enunciado = ENUNCIADO_LIBRE_DEFAULT;
+      if (estudianteActual) {
+        localStorage.removeItem(obtenerClaveEstadoEjercicio(3));
+        localStorage.setItem(obtenerClaveResetLibre(), new Date().toISOString());
+      }
     }
   } else if (barraEjercicioLibre) {
     barraEjercicioLibre.classList.add("oculto");
@@ -845,9 +890,15 @@ async function cargarEjercicio(indice, opciones = {}) {
   detenerAudioTutor();
   if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
-  enunciadoEl.textContent = ej.enunciado;
+  const estadoLocal = reiniciarLibre ? null : leerEstadoEjercicioLocal(indice);
+  const enunciadoMostrar = estadoLocal?.enunciado || ej.enunciado;
+  if (indice === 3) {
+    ej.enunciado = enunciadoMostrar;
+  }
+
+  enunciadoEl.textContent = enunciadoMostrar;
   renderizarMatematica(enunciadoEl);
-  dibujarTablero(ej.tableroInicial);
+  dibujarTablero(estadoLocal?.tablero || ej.tableroInicial);
 
   const avatarSaludo = agregarMensajeChat("tutor", ej.saludo);
   historial.push({ role: "model", text: ej.saludo });
@@ -866,14 +917,25 @@ async function cargarEjercicio(indice, opciones = {}) {
       });
 
       const data = await res.json();
-      if (data.mensajes && data.mensajes.length > 0) {
+      let mensajesFiltrados = Array.isArray(data.mensajes) ? data.mensajes : [];
+
+      if (indice === 3) {
+        const fechaReset = localStorage.getItem(obtenerClaveResetLibre());
+        if (fechaReset) {
+          mensajesFiltrados = mensajesFiltrados.filter(
+            (fila) => !fila.created_at || new Date(fila.created_at) >= new Date(fechaReset)
+          );
+        }
+      }
+
+      if (mensajesFiltrados.length > 0) {
         const aviso = document.createElement("div");
         aviso.className = "aviso-historial";
         aviso.textContent = `📌 Conversación anterior recuperada (${estudianteActual.grado} · ${estudianteActual.nombre})`;
         historialChat.appendChild(aviso);
 
         let ultimosPasos = [];
-        data.mensajes.forEach((fila) => {
+        mensajesFiltrados.forEach((fila) => {
           agregarMensajeChat("estudiante", fila.mensaje_estudiante);
           agregarMensajeChat("tutor", fila.respuesta_tutor);
           historial.push({ role: "user", text: fila.mensaje_estudiante });
@@ -1043,8 +1105,9 @@ async function enviarMensaje() {
   const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
-  const ejActual = EJERCICIOS[selectorEjercicio.value];
-  if (selectorEjercicio.value === "3" && historial.length === 1) {
+  const indiceActual = Number(selectorEjercicio.value) || 0;
+  const ejActual = EJERCICIOS[indiceActual];
+  if (indiceActual === 3 && historial.length === 1) {
     const nuevoEnunciado = textoUsuario || "Ejercicio libre (imagen del cuaderno)";
     ejActual.enunciado = nuevoEnunciado;
     enunciadoEl.textContent = nuevoEnunciado;
@@ -1080,6 +1143,8 @@ async function enviarMensaje() {
     const tutor = data.respuesta;
 
     dibujarTablero(tutor.tablero);
+    guardarEstadoEjercicioLocal(indiceActual, ejActual.enunciado, tableroActual);
+
     const avatarRespuesta = agregarMensajeChat("tutor", tutor.mensaje_chat);
     if (vozActiva) {
       hablarTexto(tutor.mensaje_chat, false, avatarRespuesta);
@@ -1119,7 +1184,9 @@ window.addEventListener("DOMContentLoaded", () => {
       const datos = JSON.parse(guardado);
       if (datos.grado && datos.nombre) {
         activarSesionEstudiante(datos.grado, datos.nombre);
-        cargarEjercicio(0);
+        const indiceGuardado = Number(sessionStorage.getItem("elprofe_ejercicio_actual")) || 0;
+        selectorEjercicio.value = String(indiceGuardado);
+        cargarEjercicio(indiceGuardado);
         return;
       }
     } catch (e) {}
