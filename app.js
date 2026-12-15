@@ -518,7 +518,7 @@ function limpiarLatexCorrupto(texto) {
     .replace(/\x08(eta|egin|ar)/g, "\\b$1");
 }
 
-// Limpia cualquier comando LaTeX de las etiquetas del tablero SVG (SVG no usa KaTeX)
+// Limpia cualquier comando LaTeX o guion bajo de las etiquetas del tablero SVG (SVG no usa KaTeX)
 function limpiarEtiquetaTablero(valor) {
   if (valor === null || valor === undefined) return "";
   return limpiarLatexCorrupto(String(valor))
@@ -527,6 +527,7 @@ function limpiarEtiquetaTablero(valor) {
     .replace(/\^\s*\{\\circ\}|\^\\circ|\\circ/g, "°")
     .replace(/\\(sin|cos|tan)/g, "$1")
     .replace(/[{}]/g, "")
+    .replace(/_/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
