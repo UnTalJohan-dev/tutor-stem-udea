@@ -640,8 +640,8 @@ function dibujarTablero(t) {
     ? `${limpiarEtiquetaTablero(t.angulo).replace(/°+$/, "")}°`
     : "θ";
 
-  // Ángulo visual acotado entre 15° y 72° para mantener la proporción real (>45° más alto, <45° más largo)
-  const angVisual = tieneAnguloValido ? Math.max(15, Math.min(72, anguloNumero)) : 32;
+  // Ángulo visual fiel entre 5° y 89°
+  const angVisual = tieneAnguloValido ? Math.max(5, Math.min(89, anguloNumero)) : 32;
   const rad = (angVisual * Math.PI) / 180;
 
   let svgHtml = `<defs>
@@ -671,11 +671,11 @@ function dibujarTablero(t) {
 
     const sq = Math.min(16, base * 0.24, altura * 0.24);
 
-    const rArc = Math.min(50, base * 0.5);
+    const rArc = Math.min(50, Math.max(26, base * 0.5));
     const arcX = x0 + rArc * Math.cos(rad);
     const arcY = y0 - rArc * Math.sin(rad);
     const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
-    const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
+    const angTextY = Math.min(y0 - 8, y0 - (rArc + 14) * Math.sin(rad / 2) + 4);
 
     const hipMidX = (x0 + x1) / 2 - Math.sin(rad) * 12;
     const hipMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
@@ -720,15 +720,20 @@ function dibujarTablero(t) {
     const p2x = baseFlechaX + arrowWidth * Math.sin(rad);
     const p2y = baseFlechaY + arrowWidth * Math.cos(rad);
 
-    const rArc = Math.min(50, vxLen * 0.55);
+    const rArc = 42;
     const arcX = x0 + rArc * Math.cos(rad);
     const arcY = y0 - rArc * Math.sin(rad);
     const angTextX = x0 + (rArc + 14) * Math.cos(rad / 2);
-    const angTextY = y0 - (rArc + 14) * Math.sin(rad / 2) + 4;
+    const angTextY = Math.min(y0 - 8, y0 - (rArc + 14) * Math.sin(rad / 2) + 4);
 
-    const magMidX = Math.max(x0 + 10, (x0 + x1) / 2 - Math.sin(rad) * 12);
-    const magMidY = (y0 + y1) / 2 - Math.cos(rad) * 12;
-    const magAnchor = magMidX <= x0 + 14 ? "start" : "end";
+    // Evitar cruces de etiquetas en ángulos muy cercanos a 90°
+    const esAnguloEmpinado = angVisual > 58;
+    const magMidX = esAnguloEmpinado ? x0 - 12 : (x0 + x1) / 2 - Math.sin(rad) * 12;
+    const magMidY = (y0 + y1) / 2 - (esAnguloEmpinado ? 0 : Math.cos(rad) * 12);
+    const magAnchor = "end";
+
+    const vxTextX = vxLen < 45 ? x0 + 6 : (x0 + x1) / 2;
+    const vxAnchor = vxLen < 45 ? "start" : "middle";
 
     svgHtml += `
       <!-- Ejes X y Y -->
@@ -742,7 +747,7 @@ function dibujarTablero(t) {
 
       <!-- Componente Vx -->
       <line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y0}" stroke="${cVx}" stroke-width="${t.resaltar === 'adyacente' ? 5 : 3}" stroke-dasharray="6,4"/>
-      <text x="${(x0 + x1) / 2}" y="${y0 + 24}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
+      <text x="${vxTextX}" y="${y0 + 24}" text-anchor="${vxAnchor}" font-family="sans-serif" font-size="15" font-weight="bold" fill="${cVx}">${etiqAdy}</text>
 
       <!-- Componente Vy -->
       <line x1="${x1}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${cVy}" stroke-width="${t.resaltar === 'opuesto' ? 5 : 3}" stroke-dasharray="6,4"/>
