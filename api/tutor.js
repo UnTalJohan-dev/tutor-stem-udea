@@ -18,7 +18,7 @@ REGLAS DE INTERACCIÓN:
 2. Exige siempre el uso correcto de unidades del Sistema Internacional (m, N, grados) y verificación del sentido físico del resultado.
 3. Fases de Pólya (una a una):
    - Fase 1 (Comprender): identifica datos conocidos e incógnita.
-   - Fase 2 (Planear): relaciona lados/componentes con el ángulo y justifica la razón trigonométrica; usa "resaltar" en el tablero.
+   - Fase 2 (Planear): relaciona lados/componentes con el ángulo y justifica la razón trigonométrica (o la proyección sobre los ejes en ángulos especiales como $0^\\circ$, $90^\\circ$ o $180^\\circ$); usa "resaltar" en el tablero.
    - Fase 3 (Ejecutar): el estudiante despeja y calcula; agrega a "pasos_escritos" ÚNICAMENTE pasos ya validados.
    - Fase 4 (Verificar): comprueba coherencia física/geométrica y actualiza la etiqueta final en el tablero.
 4. Tablero estable: conserva siempre el ángulo y los datos del enunciado actual. En los campos de "tablero" usa SOLO texto plano sin LaTeX ni guiones bajos (ej. "4 m", "20 N", "h = ?", "Fx = ?", "Fy = ?", nunca "F_x" ni "\\text{m}").
@@ -84,6 +84,37 @@ function obtenerConfigSupabase() {
   }
 
   return { baseUrl, headers };
+}
+
+async function consultarGeminiConRespaldo(apiKey, payload) {
+  const modelos = ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"];
+  let ultimoStatus = 500;
+  let ultimoMensaje = "Error en Gemini";
+
+  for (const modelo of modelos) {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }
+    );
+
+    const resultado = await response.json();
+    if (response.ok && resultado.candidates?.[0]?.content?.parts?.[0]?.text) {
+      return { ok: true, data: resultado };
+    }
+
+    ultimoStatus = response.status;
+    ultimoMensaje = resultado.error?.message || ultimoMensaje;
+
+    if (response.status !== 503 && response.status !== 429) {
+      break;
+    }
+  }
+
+  return { ok: false, status: ultimoStatus, error: ultimoMensaje };
 }
 
 module.exports = async function handler(req, res) {
@@ -164,33 +195,24 @@ module.exports = async function handler(req, res) {
 
     contents.push({ role: "user", parts: partesActuales });
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          generationConfig: {
-            response_mime_type: "application/json",
-            response_schema: ESQUEMA_RESPUESTA,
-            maxOutputTokens: 700,
-            thinkingConfig: {
-              thinkingLevel: "MINIMAL"
-            }
-          }
-        })
+    const consulta = await consultarGeminiConRespaldo(apiKey, {
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents,
+      generationConfig: {
+        response_mime_type: "application/json",
+        response_schema: ESQUEMA_RESPUESTA,
+        maxOutputTokens: 700,
+        thinkingConfig: {
+          thinkingLevel: "MINIMAL"
+        }
       }
-    );
+    });
 
-    const resultado = await response.json();
-
-    if (!response.ok) {
-      return res.status(response.status).json({ error: resultado.error?.message || "Error en Gemini" });
+    if (!consulta.ok) {
+      return res.status(consulta.status).json({ error: consulta.error });
     }
 
-    const textoJson = resultado.candidates[0].content.parts[0].text;
+    const textoJson = consulta.data.candidates[0].content.parts[0].text;
     const respuestaTutor = JSON.parse(textoJson);
 
     // Guardar turno en Supabase bajo "Grupo - Nombre"
