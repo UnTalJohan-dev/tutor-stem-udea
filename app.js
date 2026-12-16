@@ -582,6 +582,7 @@ if (btnMicrofono) {
 function limpiarLatexCorrupto(texto) {
   if (!texto) return "";
   return texto
+    .replace(/(\^\{\\circ\}|\^\\circ|°)\s*\$?\s*\r?ango\b/gi, "$1")
     .replace(/\^\s*ext\{o\}/g, "^\\circ")
     .replace(/(\d|\))\s*\\circ\b/g, "$1^\\circ")
     .replace(/(\d+)\^\s*(?:circ\b)?(?=\$|\s|$|[.,;?!])/g, "$1^\\circ")
