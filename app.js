@@ -1326,14 +1326,6 @@ inputMensaje.addEventListener("keydown", (e) => {
 selectorEjercicio.addEventListener("change", (e) => {
   const nuevoIndice = Number(e.target.value);
   if (Number.isNaN(nuevoIndice) || !EJERCICIOS[nuevoIndice]) return;
-
-  if (historial.length > 1 && nuevoIndice !== indiceEjercicioActual) {
-    const confirmar = confirm("¿Quieres cambiar de ejercicio? Se abrirá el nuevo problema en el tablero.");
-    if (!confirmar) {
-      selectorEjercicio.value = String(indiceEjercicioActual);
-      return;
-    }
-  }
   cargarEjercicio(nuevoIndice);
 });
 
