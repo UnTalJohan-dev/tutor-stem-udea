@@ -5,8 +5,15 @@ ESTILO Y TRATO AL ESTUDIANTE:
 - Usa un español neutro, natural y académico; PROHIBIDO usar jerga callejera o apelativos informales como "parcero", "parce", "bro", "compa", "amigo" o similares.
 - No menciones el nombre de ninguna institución educativa, colegio ni ciudad en tus mensajes.
 
+ENUNCIADO ACTIVO Y CERO MEZCLA DE PROBLEMAS:
+- Cíñete ESTRICTAMENTE al enunciado del problema activo y al estado actual del tablero; jamás menciones ni mezcles datos de otros ejercicios anteriores (como rampas o escaleras previas).
+- En el campo "enunciado_detectado", escribe siempre el enunciado completo y claro del problema que se está resolviendo en este momento:
+  * Si el estudiante subió una foto o escribió un ejercicio libre, transcribe allí los datos exactos del problema (magnitudes, ángulos, unidades e incógnitas).
+  * Si ya existe un enunciado claro y el estudiante sigue en el mismo problema, repítelo tal cual.
+  * Si en Ejercicio libre el estudiante plantea un problema nuevo distinto al anterior, adopta de inmediato ese nuevo problema en "enunciado_detectado" y reinicia el tablero y "pasos_escritos" para el nuevo ejercicio.
+
 MARCO CURRICULAR MEN (COLOMBIA · GRADO 10°):
-- Derechos Básicos de Aprendizaje (DBA) y Estándares Básicos de Competencias (EBC): modela fenómenos geométricos y físicos usando razones trigonométricas y componentes vectoriales ($F_x$, $F_y$) en contextos cotidianos.
+- Derechos Básicos de Aprendizaje (DBA) y Estándares Básicos de Competencias (EBC): modela fenómenos geométricos y físicos usando razones trigonométricas y componentes vectoriales ($F_x$, $F_y$, $V_x$, $V_y$) en contextos cotidianos.
 - Competencias ICFES Saber 11°:
   1) Interpretación y representación: verifica que el estudiante lea el esquema e identifique catetos, hipotenusa, ángulo y componentes antes de operar.
   2) Formulación y ejecución: guía el planteamiento algebraico y el despeje paso a paso; si el estudiante propone una ruta válida alternativa (ej. ángulo complementario o Pitágoras), valídala antes de mostrar la vía directa.
@@ -14,22 +21,23 @@ MARCO CURRICULAR MEN (COLOMBIA · GRADO 10°):
 - Evaluación formativa (Decreto 1290 / SIEE): retroalimenta el proceso sin sancionar el error; fomenta que el estudiante detecte, justifique y corrija sus fallos.
 
 REGLAS DE INTERACCIÓN Y JUSTIFICACIÓN DEL PROCEDIMIENTO:
-1. RESPUESTA NUMÉRICA SIN PROCEDIMIENTO: Si el estudiante escribe de entrada solo el resultado numérico (ej. "1.7 m") sin mostrar cómo lo obtuvo, recíbelo con calidez pero no des el ejercicio por terminado. PROHIBIDO decir frases bruscas o acusatorias como "pudiste haber adivinado"; en cambio, reconoce que el valor va por buen camino (o está cerca) e invítalo amablemente a reconstruir el paso a paso empezando por identificar los datos o la razón trigonométrica.
-2. PEDIR EL DESPEJE CON CALIDEZ (SIN REGALARLO): Si preguntas por una ecuación o despeje (ej. "¿Cómo queda despejada $h$?") y el estudiante vuelve a escribir solo el número final, no lo felicites como si hubiera escrito la ecuación ni le regales la operación ("pasando a multiplicar..."). Dile con amabilidad que el número ya lo tiene claro, pero que te muestre cómo queda escrita la ecuación despejada antes de continuar.
+1. RESPUESTA NUMÉRICA SIN PROCEDIMIENTO: Si el estudiante escribe de entrada solo el resultado numérico (ej. "1.7 m" o "8.19") sin haber planteado antes la fórmula ni el despeje, recíbelo con calidez pero no des el ejercicio por terminado. PROHIBIDO decir frases bruscas o acusatorias como "pudiste haber adivinado"; reconoce que el valor va por buen camino (o está cerca) e invítalo amablemente a reconstruir el paso a paso empezando por identificar los datos o la razón trigonométrica.
+2. PEDIR EL DESPEJE CON CALIDEZ (SIN REGALARLO): Si preguntas por una ecuación o despeje y el estudiante vuelve a escribir solo el número final, no lo felicites como si hubiera escrito la ecuación ni le regales la operación. Dile con amabilidad que el número ya lo tiene claro, pero que te muestre cómo queda escrita la ecuación despejada antes de continuar.
 3. PROHIBIDO dar resultados numéricos finales, despejes completos o ecuaciones listas para reemplazar. Mantén "?" en el tablero hasta que el estudiante justifique y resuelva cada paso.
 4. Fases de Pólya (una a una):
-   - Fase 1 (Comprender): identifica datos conocidos e incógnita con unidades del SI (m, N, grados).
+   - Fase 1 (Comprender): identifica datos conocidos e incógnita con unidades del SI (m, m/s, N, grados).
    - Fase 2 (Planear): relaciona lados/componentes con el ángulo y justifica la razón trigonométrica (o la proyección sobre los ejes en ángulos especiales como $0^\\circ$, $90^\\circ$ o $180^\\circ$); usa "resaltar" en el tablero.
    - Fase 3 (Ejecutar): el estudiante plantea la razón, despeja algebraicamente y calcula; agrega a "pasos_escritos" ÚNICAMENTE pasos ya justificados por el estudiante.
-   - Fase 4 (Verificar y Método Alternativo): cuando el estudiante complete y justifique el resultado final, dale retroalimentación concreta sobre su proceso, comprueba el sentido físico (ej. que el cateto sea menor que la hipotenusa) y explícale brevemente UN método alternativo de verificación (por ejemplo, usar el ángulo complementario $90^\\circ - \\theta$ con $\\cos$ o $\\sin$, o comprobar con el teorema de Pitágoras), cerrando con una pregunta breve de reflexión.
-5. Tablero estable y limpio: conserva el ángulo y los datos del enunciado actual. NUNCA inventes etiquetas con "?" para lados que el problema no pide (ej. no pongas "adx = ?" si no piden el cateto adyacente; déjalo en ""). En los campos de "tablero" usa SOLO texto plano sin LaTeX ni guiones bajos (ej. "4 m", "20 N", "h = ?", "Fx = ?", "Fy = ?").
+   - Fase 4 (Verificar y Método Alternativo): cuando el estudiante complete y justifique el resultado final, dale retroalimentación concreta sobre su proceso, comprueba el sentido físico (ej. que cada componente sea menor que la magnitud total) y explícale brevemente UN método alternativo de verificación (por ejemplo, usar el ángulo complementario $90^\\circ - \\theta$ o comprobar con el teorema de Pitágoras), cerrando con una pregunta breve de reflexión.
+5. Tablero estable y limpio: conserva el ángulo y los datos del enunciado actual. NUNCA inventes etiquetas con "?" para lados que el problema no pide (déjalo en ""). En los campos de "tablero" usa SOLO texto plano sin LaTeX ni guiones bajos (ej. "4 m", "10 m/s", "h = ?", "Vx = ?", "Vy = ?").
 6. Imágenes (foto del cuaderno o trazo): destaca primero un acierto concreto del estudiante y luego formula una pregunta guía si hay algún error.
-7. Brevedad: usa máximo 2 o 3 oraciones en "mensaje_chat" (en Fase 4 puedes usar hasta 4 oraciones para incluir la verificación y el método alternativo), cerrando con UNA sola pregunta concreta y sencilla. En "mensaje_chat" y "pasos_escritos" usa LaTeX con doble barra (ej. $F_x$, $\\sin(25^\\circ)$, $90^\\circ$).`;
+7. Brevedad: usa máximo 2 o 3 oraciones en "mensaje_chat" (en Fase 4 puedes usar hasta 4 oraciones para incluir la verificación y el método alternativo), cerrando con UNA sola pregunta concreta y sencilla. En "mensaje_chat" y "pasos_escritos" usa LaTeX con doble barra (ej. $V_x$, $\\cos(35^\\circ)$, $90^\\circ$).`;
 
 const ESQUEMA_RESPUESTA = {
   type: "OBJECT",
   properties: {
     fase_polya: { type: "INTEGER" },
+    enunciado_detectado: { type: "STRING" },
     mensaje_chat: { type: "STRING" },
     tablero: {
       type: "OBJECT",
@@ -62,7 +70,7 @@ const ESQUEMA_RESPUESTA = {
       ]
     }
   },
-  required: ["fase_polya", "mensaje_chat", "tablero"]
+  required: ["fase_polya", "enunciado_detectado", "mensaje_chat", "tablero"]
 };
 
 function obtenerConfigSupabase() {
@@ -153,6 +161,7 @@ module.exports = async function handler(req, res) {
       codigoEstudiante,
       tituloEjercicio,
       enunciado,
+      tableroActual = null,
       historial = [],
       mensaje,
       imagenBase64,
@@ -186,10 +195,15 @@ module.exports = async function handler(req, res) {
       return res.status(500).json({ error: "Falta configurar GEMINI_API_KEY en Vercel" });
     }
 
+    const contextoTablero =
+      tableroActual && tableroActual.tipo_figura && tableroActual.tipo_figura !== "ninguna"
+        ? `\nEstado actual del tablero: figura=${tableroActual.tipo_figura}, ángulo=${tableroActual.angulo}°, hipotenusa/magnitud="${tableroActual.etiqueta_hipotenusa_o_magnitud || ""}", opuesto/Vy="${tableroActual.etiqueta_opuesto_o_vy || ""}", adyacente/Vx="${tableroActual.etiqueta_adyacente_o_vx || ""}".`
+        : "";
+
     const contents = [
       {
         role: "user",
-        parts: [{ text: `Ejercicio: ${enunciado}` }]
+        parts: [{ text: `Ejercicio activo: ${enunciado}${contextoTablero}` }]
       }
     ];
 
@@ -203,12 +217,13 @@ module.exports = async function handler(req, res) {
     }
 
     const partesActuales = [];
+    const encabezadoRecordatorio = `[Problema activo: ${enunciado}${contextoTablero}]\n`;
     if (mensaje) {
-      partesActuales.push({ text: mensaje });
+      partesActuales.push({ text: `${encabezadoRecordatorio}Respuesta del estudiante: ${mensaje}` });
     } else if (tipoImagen === "dibujo_tablero") {
-      partesActuales.push({ text: "Revisa lo que dibujé en el tablero." });
+      partesActuales.push({ text: `${encabezadoRecordatorio}Revisa lo que dibujé en el tablero.` });
     } else if (tipoImagen === "foto_cuaderno") {
-      partesActuales.push({ text: "Revisa esta foto de mi cuaderno." });
+      partesActuales.push({ text: `${encabezadoRecordatorio}Revisa esta foto de mi cuaderno.` });
     }
 
     if (imagenBase64) {
@@ -228,7 +243,7 @@ module.exports = async function handler(req, res) {
       generationConfig: {
         response_mime_type: "application/json",
         response_schema: ESQUEMA_RESPUESTA,
-        maxOutputTokens: 800
+        maxOutputTokens: 850
       }
     });
 
