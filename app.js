@@ -592,10 +592,10 @@ function limpiarLatexCorrupto(texto) {
     .replace(/\x08(eta|egin|ar)/g, "\\b$1");
 }
 
-// Limpia cualquier comando LaTeX o guion bajo de las etiquetas del tablero SVG (SVG no usa KaTeX)
+// Limpia cualquier comando LaTeX, guion bajo o etiquetas inventadas de las etiquetas del tablero SVG
 function limpiarEtiquetaTablero(valor) {
   if (valor === null || valor === undefined) return "";
-  return limpiarLatexCorrupto(String(valor))
+  const limpio = limpiarLatexCorrupto(String(valor))
     .replace(/\$/g, "")
     .replace(/\\text\{([^}]*)\}/g, "$1")
     .replace(/\^\s*\{\\circ\}|\^\\circ|\\circ/g, "°")
@@ -604,6 +604,9 @@ function limpiarEtiquetaTablero(valor) {
     .replace(/_/g, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (/^(adx|ady|opu|hip)\s*=\s*\?$/i.test(limpio)) return "";
+  return limpio;
 }
 
 // Asegura que los pasos de la pizarra tengan delimitadores $ y espacios bien formateados en KaTeX
