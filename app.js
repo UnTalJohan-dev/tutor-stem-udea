@@ -59,6 +59,7 @@ const EJERCICIOS = [
   }
 ];
 
+let indiceEjercicioActual = 0;
 let historial = [];
 let fotoCuadernoBase64 = null;
 let hayTrazosUsuario = false;
@@ -209,7 +210,6 @@ function procesarIngresoEstudiante() {
 
   activarSesionEstudiante(grado, nombre);
   const indiceGuardado = Number(sessionStorage.getItem("elprofe_ejercicio_actual")) || 0;
-  selectorEjercicio.value = String(indiceGuardado);
   cargarEjercicio(indiceGuardado);
 }
 
@@ -462,6 +462,8 @@ function prepararTextoParaVoz(texto) {
     .replace(/\^\\circ|\^\{\\circ\}|°/g, " grados")
     .replace(/F_x/g, "efe sub equis")
     .replace(/F_y/g, "efe sub ye")
+    .replace(/V_x/g, "uve sub equis")
+    .replace(/V_y/g, "uve sub ye")
     .replace(/\\text\{([^}]+)\}/g, "$1")
     .replace(/[$\\{}^_]/g, " ")
     .replace(/\s+/g, " ")
@@ -974,11 +976,16 @@ function dibujarTablero(t, opciones = {}) {
 
 async function cargarEjercicio(indice, opciones = {}) {
   const { reiniciarLibre = false } = opciones;
-  const ej = EJERCICIOS[indice] || EJERCICIOS[0];
+  const indiceValido = EJERCICIOS[indice] ? indice : 0;
+  const ej = EJERCICIOS[indiceValido];
 
-  sessionStorage.setItem("elprofe_ejercicio_actual", String(indice));
+  indiceEjercicioActual = indiceValido;
+  if (selectorEjercicio) {
+    selectorEjercicio.value = String(indiceValido);
+  }
+  sessionStorage.setItem("elprofe_ejercicio_actual", String(indiceValido));
 
-  if (indice === 3) {
+  if (indiceValido === 3) {
     if (barraEjercicioLibre) barraEjercicioLibre.classList.remove("oculto");
     if (reiniciarLibre) {
       ej.enunciado = ENUNCIADO_LIBRE_DEFAULT;
@@ -1000,9 +1007,9 @@ async function cargarEjercicio(indice, opciones = {}) {
   detenerAudioTutor();
   if (grabandoVoz && reconocimiento) reconocimiento.stop();
 
-  const estadoLocal = reiniciarLibre ? null : leerEstadoEjercicioLocal(indice);
+  const estadoLocal = reiniciarLibre ? null : leerEstadoEjercicioLocal(indiceValido);
   const enunciadoMostrar = estadoLocal?.enunciado || ej.enunciado;
-  if (indice === 3) {
+  if (indiceValido === 3) {
     ej.enunciado = enunciadoMostrar;
   }
 
@@ -1029,7 +1036,7 @@ async function cargarEjercicio(indice, opciones = {}) {
       const data = await res.json();
       let mensajesFiltrados = Array.isArray(data.mensajes) ? data.mensajes : [];
 
-      if (indice === 3) {
+      if (indiceValido === 3) {
         const fechaReset = localStorage.getItem(obtenerClaveResetLibre());
         if (fechaReset) {
           mensajesFiltrados = mensajesFiltrados.filter(
@@ -1226,12 +1233,11 @@ async function enviarMensaje() {
   const textoMostrado = textoUsuario || (tipoImagen === "foto_cuaderno" ? "📷 [Foto de mi cuaderno]" : "✏️ [Dibujo en el tablero]");
   agregarMensajeChat("estudiante", textoMostrado, imagenAEnviar);
 
-  const indiceActual = Number(selectorEjercicio.value) || 0;
+  const indiceActual = indiceEjercicioActual;
   const ejActual = EJERCICIOS[indiceActual];
-  if (indiceActual === 3 && historial.length === 1) {
-    const nuevoEnunciado = textoUsuario || "Ejercicio libre (imagen del cuaderno)";
-    ejActual.enunciado = nuevoEnunciado;
-    enunciadoEl.textContent = nuevoEnunciado;
+  if (indiceActual === 3 && ejActual.enunciado === ENUNCIADO_LIBRE_DEFAULT && textoUsuario) {
+    ejActual.enunciado = textoUsuario;
+    enunciadoEl.textContent = textoUsuario;
     renderizarMatematica(enunciadoEl);
   }
 
@@ -1247,6 +1253,7 @@ async function enviarMensaje() {
         codigoEstudiante: estudianteActual.sesionId,
         tituloEjercicio: ejActual.titulo,
         enunciado: ejActual.enunciado,
+        tableroActual: tableroActual,
         historial: historial.slice(-6),
         mensaje: textoUsuario,
         imagenBase64: imagenAEnviar,
@@ -1262,6 +1269,26 @@ async function enviarMensaje() {
     }
 
     const tutor = data.respuesta;
+
+    // Si estamos en Ejercicio libre, sincronizar el enunciado detectado (ej. desde foto o nuevo problema)
+    if (indiceActual === 3 && tutor.enunciado_detectado && tutor.enunciado_detectado.trim()) {
+      const nuevoDetectado = limpiarLatexCorrupto(tutor.enunciado_detectado.trim());
+      const anteriorEraProblemaReal =
+        ejActual.enunciado &&
+        ejActual.enunciado !== ENUNCIADO_LIBRE_DEFAULT &&
+        ejActual.enunciado !== "Ejercicio libre (imagen del cuaderno)";
+
+      // Si el estudiante planteó un problema nuevo sin usar "Nuevo ejercicio libre", limpiar contexto previo
+      if (anteriorEraProblemaReal && nuevoDetectado.toLowerCase() !== ejActual.enunciado.toLowerCase()) {
+        historial = [{ role: "model", text: ejActual.saludo }];
+        cantidadPasosAnteriores = 0;
+        firmaTableroAnterior = null;
+      }
+
+      ejActual.enunciado = nuevoDetectado;
+      enunciadoEl.textContent = nuevoDetectado;
+      renderizarMatematica(enunciadoEl);
+    }
 
     dibujarTablero(tutor.tablero, { animar: true });
     guardarEstadoEjercicioLocal(indiceActual, ejActual.enunciado, tableroActual);
@@ -1296,7 +1323,19 @@ inputMensaje.addEventListener("keydown", (e) => {
   }
 });
 
-selectorEjercicio.addEventListener("change", (e) => cargarEjercicio(Number(e.target.value) || 0));
+selectorEjercicio.addEventListener("change", (e) => {
+  const nuevoIndice = Number(e.target.value);
+  if (Number.isNaN(nuevoIndice) || !EJERCICIOS[nuevoIndice]) return;
+
+  if (historial.length > 1 && nuevoIndice !== indiceEjercicioActual) {
+    const confirmar = confirm("¿Quieres cambiar de ejercicio? Se abrirá el nuevo problema en el tablero.");
+    if (!confirmar) {
+      selectorEjercicio.value = String(indiceEjercicioActual);
+      return;
+    }
+  }
+  cargarEjercicio(nuevoIndice);
+});
 
 window.addEventListener("DOMContentLoaded", () => {
   const guardado = sessionStorage.getItem("elprofe_estudiante");
@@ -1306,7 +1345,6 @@ window.addEventListener("DOMContentLoaded", () => {
       if (datos.grado && datos.nombre) {
         activarSesionEstudiante(datos.grado, datos.nombre);
         const indiceGuardado = Number(sessionStorage.getItem("elprofe_ejercicio_actual")) || 0;
-        selectorEjercicio.value = String(indiceGuardado);
         cargarEjercicio(indiceGuardado);
         return;
       }
