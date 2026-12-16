@@ -580,11 +580,14 @@ if (btnMicrofono) {
   });
 }
 
-// Repara comandos LaTeX corruptos o exponentes de grados truncados (ej. 90^)
+// Repara comandos LaTeX corruptos, palabras sin barra invertida o exponentes de grados truncados
 function limpiarLatexCorrupto(texto) {
   if (!texto) return "";
   return texto
     .replace(/(\^\{\\circ\}|\^\\circ|°)\s*\$?\s*\r?ango\b/gi, "$1")
+    .replace(/(\d|\))\s*\^?\s*(?:\\?text\{?\s*degree\s*\}?|\\?degree)\b/gi, "$1^\\circ")
+    .replace(/\\?textdegree\b/gi, "^\\circ")
+    .replace(/(^|[^\\a-zA-Z])theta\b/g, "$1\\theta")
     .replace(/\^\s*ext\{o\}/g, "^\\circ")
     .replace(/(\d|\))\s*\\circ\b/g, "$1^\\circ")
     .replace(/(\d+)\^\s*(?:circ\b)?(?=\$|\s|$|[.,;?!])/g, "$1^\\circ")
@@ -615,7 +618,8 @@ function limpiarEtiquetaTablero(valor) {
 function formatearPasoMatematico(paso) {
   const texto = limpiarLatexCorrupto(paso)
     .replace(/\bAngulo\b/g, "Ángulo")
-    .replace(/(\d+)\s*grados\b/gi, "$1^\\circ");
+    .replace(/(\d+)\s*grados\b/gi, "$1^\\circ")
+    .replace(/(\d)\s*(N|m\/s|m|cm|km)(?=\s|\$|$|[.,;])/g, "$1\\text{ $2}");
 
   if (texto.includes("$")) return texto;
 
@@ -624,16 +628,16 @@ function formatearPasoMatematico(paso) {
     const etiqueta = matchEtiqueta[1];
     const valor = matchEtiqueta[2].trim();
     if (/\\|[=^_{}]/.test(valor)) {
-      const valorConUnidades = valor.replace(/(\d)\s+([A-Za-z]+)\b/g, "$1\\text{ $2}");
-      return `${etiqueta}$${valorConUnidades}$`;
+      return `${etiqueta}$${valor}$`;
     }
     return texto;
   }
 
   if (/\\|[=^_{}]/.test(texto)) {
-    const textoConUnidades = texto
-      .replace(/^([A-Za-zÁÉÍÓÚáéíóúñÑ\s]+)(=)/, (_, izq, eq) => `\\text{${izq.trim()}} ${eq}`)
-      .replace(/(\d)\s+([A-Za-z]+)\b/g, "$1\\text{ $2}");
+    const textoConUnidades = texto.replace(
+      /^([A-Za-zÁÉÍÓÚáéíóúñÑ\s]+)(=)/,
+      (_, izq, eq) => `\\text{${izq.trim()}} ${eq}`
+    );
     return `$${textoConUnidades}$`;
   }
 
